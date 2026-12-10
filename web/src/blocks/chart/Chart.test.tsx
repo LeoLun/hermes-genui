@@ -20,7 +20,12 @@ describe("Chart", () => {
     const blocks = chart({ kind: "line", title: "NIFTY 50 · 1mo", x: ["1 Oct", "2 Oct", "3 Oct"], series: [
       { name: "Close", data: [24000, 24150, 24310] }, { name: "Avg", data: [24050, 24100, 24200] }] });
     const { container } = render(<Blocks blocks={blocks} />);
-    expect(container.querySelectorAll("path.hb-chart-line").length).toBe(2);
+    const paths = [...container.querySelectorAll("path.hb-chart-line")];
+    expect(paths).toHaveLength(2);
+    expect(paths.every((path) => path.getAttribute("stroke-dasharray") === "0.1 4.4")).toBe(true);
+    const markers = [...container.querySelectorAll(".hb-chart-observation")];
+    expect(markers).toHaveLength(6);
+    expect(Number(markers[0].getAttribute("r")) * 2).toBeGreaterThan(Number(paths[0].getAttribute("stroke-width")));
     const labels = [...container.querySelectorAll("text.hb-chart-axis")].map((t) => t.textContent);
     expect(labels).toEqual(["1 Oct", "2 Oct", "3 Oct"]);
     expect(container.textContent).toContain("NIFTY 50 · 1mo");
@@ -34,7 +39,14 @@ describe("Chart", () => {
   it("draws one slice per pie label", () => {
     const blocks = chart({ kind: "pie", x: ["Rent", "SIP", "Food"], unit: "₹", series: [{ name: "Budget", data: [30000, 25000, 15000] }] });
     const { container } = render(<Blocks blocks={blocks} />);
-    expect(container.querySelectorAll("path.hb-slice").length).toBe(3);
+    const slices = [...container.querySelectorAll(".hb-pie-field")];
+    expect(slices.map((slice) => slice.firstElementChild?.getAttribute("fill")))
+      .toEqual(["var(--hb-ink)", "var(--hb-chart-1)", "var(--hb-chart-4)"]);
+    const paths = [...slices[0].querySelectorAll("path")];
+    expect(paths.length).toBeGreaterThan(1);
+    expect(paths.every((path) => path.getAttribute("d")?.includes("a"))).toBe(true);
+    expect([...container.querySelectorAll("path.hb-slice")].every((path) => path.getAttribute("fill") === "transparent"))
+      .toBe(true);
   });
 
   it("puts the caveat outside the image and captions the axes in the drawing's margin", () => {
@@ -61,7 +73,7 @@ describe("Chart", () => {
     const bar = chart({ kind: "bar", x: ["Q1", "Q2"], series: [{ data: [1, 2] }] });
     const stacked = chart({ kind: "stacked", x: ["Jul", "Aug"], series: [{ name: "Rent", data: [3, 3] }, { name: "Food", data: [1, 2] }] });
     const { container } = render(<Blocks blocks={[...bar, ...stacked]} />);
-    expect(container.querySelectorAll("path.hb-chart-bar, rect").length).toBe(6);
+    expect(container.querySelectorAll(".hb-chart-bar").length).toBe(6);
   });
 });
 
@@ -77,15 +89,17 @@ describe("bar charts", () => {
 
   it("gives each series its own colour", () => {
     const { container } = render(<Blocks blocks={twoSeries()} />);
-    const fills = new Set([...container.querySelectorAll("path.hb-chart-bar")].map((b) => b.getAttribute("fill")));
-    expect([...fills]).toEqual(["var(--hb-chart-1)", "var(--hb-chart-2)"]);
+    const fills = new Set([...container.querySelectorAll(".hb-chart-bar")].map((mark) => mark.getAttribute("fill")));
+    expect([...fills]).toEqual(["var(--hb-chart-neutral)", "var(--hb-chart-1)"]);
   });
 
-  it("draws one series in one flat colour, with no grey bars or gradient", () => {
+  it("draws one series in graduated dots of one colour per bar", () => {
     const { container } = render(<Blocks blocks={chart({ kind: "bar", x: ["Jan", "Feb", "Mar", "Apr"], series: [{ data: [3, 9, 4, 5] }] })} />);
-    const fills = [...container.querySelectorAll("path.hb-chart-bar")].map((b) => b.getAttribute("fill"));
+    const fills = [...container.querySelectorAll(".hb-chart-bar")].map((mark) => mark.getAttribute("fill"));
     expect(fills).toEqual(Array(4).fill("var(--hb-chart-1)"));
-    expect(container.querySelector("linearGradient")).toBeNull();
+    const dots = [...container.querySelectorAll(".hb-chart-bar path")];
+    expect(Number(dots[0].getAttribute("opacity"))).toBeLessThan(0.5);
+    expect(dots.some((dot) => dot.getAttribute("opacity") === "1")).toBe(true);
   });
 
   it("prints values on top of 12 bars or fewer, not more", () => {
@@ -106,8 +120,8 @@ describe("bar charts", () => {
     expect(tip.querySelector(".hb-tip-title")!.textContent).toBe("Q1");
     expect(tip.querySelector(".hb-tip-value")!.textContent).toBe("4,213,500,000");
     expect(tip.querySelector(".hb-tip-note")).toBeNull();
-    const shades = [...container.querySelectorAll("path.hb-chart-bar")].map((b) => b.parentElement!.getAttribute("opacity"));
-    expect(shades).toEqual(["1", "0.55", "0.55", "0.55"]);
+    const shades = [...container.querySelectorAll(".hb-chart-bar")].map((b) => b.parentElement!.getAttribute("opacity"));
+    expect(shades).toEqual(["1", "0.32", "0.32", "0.32"]);
     fireEvent.keyDown(container.querySelector("svg.hb-chart-svg")!, { key: "Escape" });
     expect(container.querySelector(".hb-tip-on")).toBeNull();
   });
@@ -133,7 +147,29 @@ describe("line charts with several series", () => {
     const { container } = render(<Blocks blocks={blocks} />);
     expect([...container.querySelectorAll(".hb-legend-item")].map((i) => i.textContent)).toEqual(["GOOGL", "MSFT"]);
     const strokes = [...container.querySelectorAll("path.hb-chart-line")].map((p) => p.getAttribute("stroke"));
-    expect(strokes[1]).toBe("var(--hb-chart-2)");
+    expect(strokes).toEqual(["var(--hb-chart-1)", "var(--hb-chart-2)"]);
+  });
+
+  it("uses the selected series in the readout and keeps every series in the tooltip", () => {
+    const blocks = chart({ kind: "line", x: ["Jan", "Feb"],
+      series: [{ name: "Income", data: [20, 25] }, { name: "Expenses", data: [10, 15] }] });
+    const { container, getByRole } = render(<Blocks blocks={blocks} />);
+    const expenses = getByRole("button", { name: "Expenses" });
+    fireEvent.click(expenses);
+    expect(expenses.getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector(".hb-chart-big")?.textContent).toBe("15");
+    expect(container.querySelector(".hb-chip")?.textContent).toContain("50.0%");
+
+    const plot = container.querySelector("svg.hb-chart-svg")!;
+    fireEvent.keyDown(plot, { key: "ArrowRight" });
+    expect(container.querySelector(".hb-chart-guide")).not.toBeNull();
+    expect(container.querySelector(".hb-chart-hover-frame")).toBeNull();  // a guide line, never a frame around the plot
+    expect([...container.querySelectorAll(".hb-tip-on .hb-tip-name")].map((el) => el.textContent)).toEqual(["Income", "Expenses"]);
+    fireEvent.keyDown(plot, { key: "Escape" });
+    expect(container.querySelector(".hb-chart-guide")).toBeNull();
+    fireEvent.click(expenses);
+    expect(expenses.getAttribute("aria-pressed")).toBe("false");
+    expect(container.querySelector(".hb-chart-big")?.textContent).toBe("25");
   });
 });
 
@@ -199,6 +235,21 @@ describe("line charts", () => {
     expect(container.querySelector(".hb-tip-on")).toBeNull();
   });
 
+  it("grows the measured dot under the pointer and draws a light guide there", () => {
+    const { container } = render(<Blocks blocks={line()} />);
+    const radius = () => [...container.querySelectorAll(".hb-chart-observation")].map((c) => Number(c.getAttribute("r")));
+    const smallest = Math.min(...radius());
+    expect(container.querySelector(".hb-chart-guide")).toBeNull();
+    fireEvent.keyDown(container.querySelector("svg.hb-chart-svg")!, { key: "ArrowRight" });
+    const grown = radius();
+    expect(grown.filter((r) => r > smallest).length).toBe(1);
+    expect(Math.max(...grown) / smallest).toBeCloseTo(1.5, 2);
+    expect(container.querySelector(".hb-chart-guide")).not.toBeNull();
+    fireEvent.keyDown(container.querySelector("svg.hb-chart-svg")!, { key: "Escape" });
+    expect(radius().every((r) => r === smallest)).toBe(true);
+    expect(container.querySelector(".hb-chart-guide")).toBeNull();
+  });
+
   it("may grow wider than the usual cap from 60 points", () => {
     const x = Array.from({ length: 60 }, (_, i) => `d${i}`);
     const { container } = render(<Blocks blocks={chart({ kind: "line", x, series: [{ data: x.map((_, i) => i) }] })} />);
@@ -213,7 +264,8 @@ describe("horizontal bars", () => {
     expect(container.querySelector("svg.hb-chart-svg")).toBeNull();
     expect([...container.querySelectorAll(".hb-hbar-label")].map((l) => l.textContent)).toEqual(["Stay", "Flights", "Local transport", "Food"]);
     const bars = [...container.querySelectorAll(".hb-hbar-bar")] as HTMLElement[];
-    expect(new Set(bars.map((b) => b.style.background))).toEqual(new Set(["var(--hb-chart-1)"]));
+    expect(new Set(bars.map((b) => b.style.color))).toEqual(new Set(["var(--hb-chart-1)"]));
+    expect(bars.every((bar) => bar.querySelector("svg path[fill=currentColor]"))).toBe(true);
     expect(container.querySelector(".hb-hbar-value")!.textContent).toBe("₹18,000");
     fireEvent.keyDown(container.querySelector(".hb-hbar-grid")!, { key: "ArrowDown" });
     expect(container.querySelector(".hb-tip-on .hb-tip-value")!.textContent).toBe("₹18,000");
@@ -225,7 +277,7 @@ describe("horizontal bars", () => {
     const { container } = render(<Blocks blocks={blocks} />);
     expect(container.querySelector(".hb-hbar-zero")).not.toBeNull();
     const bars = [...container.querySelectorAll(".hb-hbar-bar")] as HTMLElement[];
-    expect(bars.map((b) => b.style.background)).toEqual(["var(--hb-good)", "var(--hb-good)", "var(--hb-warn)"]);
+    expect(bars.map((b) => b.style.color)).toEqual(["var(--hb-good)", "var(--hb-good)", "var(--hb-warn)"]);
     expect(container.querySelectorAll(".hb-hbar-down").length).toBe(1);
   });
 
@@ -250,6 +302,10 @@ describe("donuts", () => {
     fireEvent.keyDown(container.querySelector("svg.hb-pie-svg")!, { key: "ArrowRight" });
     expect(container.querySelector(".hb-tip-on .hb-tip-title")!.textContent).toBe("Stay");
     expect(container.querySelector(".hb-tip-on .hb-tip-note")!.textContent).toBe("90% of total");
+    fireEvent.click(row);
+    expect(container.querySelector(".hb-pie-total")?.textContent).toBe("90%");
+    fireEvent.keyDown(container.querySelector("svg.hb-pie-svg")!, { key: "Escape" });
+    expect(container.querySelector(".hb-pie-total")?.textContent).toBe("₹20,000");
   });
 });
 
@@ -311,7 +367,7 @@ describe("scatter charts", () => {
       { name: "Diesel", points: [{ x: 690, y: 9.4 }] }] });
     const { container } = render(<Blocks blocks={blocks} />);
     const fills = [...container.querySelectorAll("circle.hb-chart-dot")].map((c) => c.getAttribute("fill"));
-    expect(fills).toEqual(["var(--hb-chart-1)", "var(--hb-chart-1)", "var(--hb-chart-2)"]);
+    expect(fills).toEqual(["var(--hb-chart-1)", "var(--hb-chart-1)", "var(--hb-chart-4)"]);
     expect([...container.querySelectorAll(".hb-legend-item")].map((i) => i.textContent)).toEqual(["Petrol", "Diesel"]);
   });
 });
@@ -324,16 +380,16 @@ describe("waterfall charts", () => {
 
   it("draws a bar per point, a total from zero and a step between its balances", () => {
     const { container } = render(<Blocks blocks={bridge()} />);
-    expect(container.querySelectorAll("path.hb-chart-bar").length).toBe(4);
-    expect(container.querySelectorAll("line.hb-waterfall-link").length).toBe(3);  // one per join
+    expect(container.querySelectorAll(".hb-chart-bar").length).toBe(4);
+    expect(container.querySelectorAll("path.hb-waterfall-link").length).toBe(3);  // one per join
     expect(container.querySelector("svg.hb-chart-svg")!.getAttribute("aria-label"))
       .toBe("Revenue to net profit: 4 of 4 bars, balance ₹107 Cr");
   });
 
-  it("colours a total with the first colour and a step by its direction", () => {
+  it("colours totals neutral and decreases red", () => {
     const { container } = render(<Blocks blocks={bridge()} />);
-    expect([...container.querySelectorAll("path.hb-chart-bar")].map((b) => b.getAttribute("fill")))
-      .toEqual(["var(--hb-chart-1)", "var(--hb-warn)", "var(--hb-warn)", "var(--hb-chart-1)"]);
+    expect([...container.querySelectorAll(".hb-chart-bar")].map((mark) => mark.getAttribute("fill")))
+      .toEqual(["var(--hb-chart-neutral)", "var(--hb-bad)", "var(--hb-bad)", "var(--hb-chart-neutral)"]);
   });
 
   it("writes each value with its sign on the bars", () => {
@@ -368,7 +424,7 @@ describe("waterfall charts", () => {
     const blocks = chart({ kind: "waterfall", x: ["Rent", "Card", "Close"],
       series: [{ points: [{ label: "Rent", value: -2 }, { label: "Card", value: null }, { label: "Close", total: true }] }] });
     const { container } = render(<Blocks blocks={blocks} />);
-    expect(container.querySelectorAll("path.hb-chart-bar").length).toBe(1);
+    expect(container.querySelectorAll(".hb-chart-bar").length).toBe(1);
     expect([...container.querySelectorAll("text.hb-chart-axis")].map((t) => t.textContent)).toEqual(["Rent", "Card", "Close"]);
     expect(container.querySelector(".hb-chart-big")).toBeNull();
   });
@@ -376,7 +432,7 @@ describe("waterfall charts", () => {
   it("hides the headline balance with figure: false", () => {
     const { container } = render(<Blocks blocks={bridge({ figure: false })} />);
     expect(container.querySelector(".hb-chart-big")).toBeNull();
-    expect(container.querySelectorAll("path.hb-chart-bar").length).toBe(4);
+    expect(container.querySelectorAll(".hb-chart-bar").length).toBe(4);
   });
 
   it("draws a step with a value written as total: true as a step", () => {
@@ -389,14 +445,12 @@ describe("histograms", () => {
   const hist = () => chart({ kind: "histogram", title: "Delivery times", unit: "orders", x: ["0-15", "15-30", "30-45"],
     series: [{ name: "Orders", data: [4, 12, 0] }] });
 
-  it("draws the bins as touching columns from zero, with their counts on top", () => {
+  it("draws occupied bins as dot fields with their counts on top", () => {
     const { container } = render(<Blocks blocks={hist()} />);
-    const bars = [...container.querySelectorAll("rect.hb-chart-bar")] as SVGRectElement[];
+    const bars = [...container.querySelectorAll(".hb-chart-bar")] as SVGGElement[];
     expect(bars.length).toBe(2);  // a count of 0 is a known zero and draws no column
-    expect(Number(bars[0].getAttribute("width"))).toBeGreaterThan(90);  // the whole 96px slot, less a hairline
-    const right = Number(bars[0].getAttribute("x")) + Number(bars[0].getAttribute("width"));
-    expect(Number(bars[1].getAttribute("x")) - right).toBeCloseTo(1);
-    expect(bars.map((b) => b.getAttribute("fill"))).toEqual(["var(--hb-chart-1)", "var(--hb-chart-1)"]);
+    expect(bars.every((bar) => bar.querySelectorAll("path").length > 1)).toBe(true);
+    expect(bars.map((mark) => mark.getAttribute("fill"))).toEqual(["var(--hb-chart-1)", "var(--hb-chart-1)"]);
     expect([...container.querySelectorAll("text.hb-chart-value")].map((t) => t.textContent)).toEqual(["4 orders", "12 orders", "0 orders"]);
   });
 
@@ -423,12 +477,14 @@ describe("ranges", () => {
 
   it("draws a band from low to high with the dot where the latest reading sits", () => {
     const { container } = render(<Blocks blocks={delivery()} />);
-    const bands = [...container.querySelectorAll("rect.hb-chart-band")] as SVGRectElement[];
+    const bands = [...container.querySelectorAll(".hb-chart-band")] as SVGGElement[];
     expect(bands.length).toBe(3);
-    expect(bands.map((b) => b.getAttribute("fill"))).toEqual(["var(--hb-chart-1)", "var(--hb-chart-1)", "var(--hb-chart-1)"]);
+    expect(bands.map((mark) => mark.getAttribute("fill"))).toEqual(Array(3).fill("var(--hb-chart-4)"));
     const dots = [...container.querySelectorAll("circle.hb-chart-dot")].map((d) => Number(d.getAttribute("cy")));
     expect(dots.length).toBe(3);
-    expect(dots[2]).toBeLessThan(Number(bands[2].getAttribute("y")));  // 42 sits above 20-38
+    const rows = [...bands[2].querySelectorAll("path")].flatMap((path) =>
+      [...(path.getAttribute("d") ?? "").matchAll(/M[\d.]+,([\d.]+)/g)].map((match) => Number(match[1])));
+    expect(dots[2]).toBeLessThan(Math.min(...rows));  // 42 sits above 20-38
   });
 
   it("writes the scale on the left and the picked window in the headline", () => {
@@ -511,8 +567,7 @@ describe("a null in the data", () => {
     const { container } = render(<Blocks blocks={chart({ kind: "line", title: "Orders", x: ["Mon", "Tue", "Wed", "Thu", "Fri"],
       series: [{ name: "Orders", data: [12, null, 0, 9, 14] }] })} />);
     expect(container.querySelectorAll("path.hb-chart-line").length).toBe(1);  // Wed to Fri only
-    // the end label's dot and the lone Monday observation
-    expect(container.querySelectorAll("circle.hb-chart-dot").length).toBe(2);
+    expect(container.querySelectorAll("circle.hb-chart-observation").length).toBe(4);
     expect(container.querySelector("svg.hb-chart-svg")!.getAttribute("aria-label")).toBe("Orders. line chart. 12 to 14, up 16.7%. Tue no data");
   });
 
@@ -524,20 +579,33 @@ describe("a null in the data", () => {
 
   it("draws no bar for a gap, a tick on the baseline instead, and no value above it", () => {
     const { container } = render(<Blocks blocks={chart({ kind: "bar", x: ["Q1", "Q2", "Q3"], series: [{ data: [3, null, 5] }] })} />);
-    expect(container.querySelectorAll("path.hb-chart-bar").length).toBe(2);
+    expect(container.querySelectorAll(".hb-chart-bar").length).toBe(2);
     expect(container.querySelectorAll("rect.hb-chart-gap").length).toBe(1);
     expect([...container.querySelectorAll("text.hb-chart-value")].map((t) => t.textContent)).toEqual(["3", "5"]);
   });
 
   it("keeps a written zero a bar, so it reads apart from an unknown", () => {
     const { container } = render(<Blocks blocks={chart({ kind: "bar", x: ["Q1", "Q2"], series: [{ data: [0, null] }] })} />);
-    expect(container.querySelectorAll("path.hb-chart-bar").length).toBe(1);
+    expect(container.querySelectorAll(".hb-chart-bar").length).toBe(1);
     expect(container.querySelectorAll("rect.hb-chart-gap").length).toBe(1);
+  });
+
+  it("fades area dots toward a labeled baseline and keeps the edge bright", () => {
+    const { container } = render(<Blocks blocks={chart({ kind: "area", unit: "¥", x: ["Jan", "Feb", "Mar"],
+      series: [{ data: [1936000, 1970000, 2184620] }] })} />);
+    const ticks = [...container.querySelectorAll(".hb-chart-tick")].map((label) => label.textContent);
+    expect(ticks).toContain("¥1.8M");
+    expect(ticks).not.toContain("¥0");
+    const dots = [...container.querySelectorAll(".hb-chart-area path")];
+    const strengths = dots.map((path) => Number(path.getAttribute("opacity")));
+    expect(Math.min(...strengths)).toBeLessThan(0.3);
+    expect(Math.max(...strengths)).toBe(1);
+    expect(container.querySelector(".hb-chart-big")?.textContent).toBe("¥2,184,620");
   });
 
   it("fills each stretch of an area on its own", () => {
     const { container } = render(<Blocks blocks={chart({ kind: "area", x: ["a", "b", "c", "d"], series: [{ name: "Rent", data: [1, 2, null, 4] }] })} />);
-    expect(container.querySelectorAll('path[fill-opacity=".3"]').length).toBe(1);
+    expect(container.querySelectorAll('.hb-chart-area').length).toBe(1);
   });
 
   it("says no data in the hover card where nothing was measured", () => {
@@ -556,10 +624,10 @@ describe("a null in the data", () => {
     const series = () => [{ name: "Rent", data: [3, 4, null] }, { name: "Food", data: [2, 5, null] }];
     const stacked = render(<Blocks blocks={chart({ kind: "stacked", x: ["Q1", "Q2", "Q3"], series: series() })} />);
     // two parts on Q1 and on Q2, and nothing at all on Q3, where neither part holds a value
-    expect(stacked.container.querySelectorAll("rect[rx]").length).toBe(4);
+    expect(stacked.container.querySelectorAll(".hb-chart-bar").length).toBe(4);
     cleanup();
     const area = render(<Blocks blocks={chart({ kind: "area", x: ["Q1", "Q2", "Q3"], series: series() })} />);
     // each part fills Q1 to Q2 and stops, instead of being carried on to Q3 as a zero
-    expect(area.container.querySelectorAll('path[fill-opacity=".3"]').length).toBe(2);
+    expect(area.container.querySelectorAll('.hb-chart-area').length).toBe(2);
   });
 });

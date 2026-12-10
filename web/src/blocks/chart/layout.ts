@@ -2,9 +2,10 @@
 // and in a waterfall, worked out from the spec and the width it has on screen: the plot's edges, where a label or
 // value sits, how wide a column is, which x labels and value labels are written, and the labels at the ends of lines.
 // Also what the hover card says at a point.
-import { axisNames, fmt, fmtSpan, kindToDraw, partColour, scatterPoints, seriesName, waterfallBars,
+import { axisNames, fmt, fmtSpan, kindToDraw, seriesColour, scatterPoints, seriesName, waterfallBars, waterfallColour,
   type ChartPoint, type ChartSeries, type ChartSpan, type ChartSpec, type WaterfallBar } from "./chartData";
 import { columnLayout, niceTicks, spreadLabels, textWidth, xLabelsShown } from "./geometry";
+import { gridCoordinate } from "./DotField";
 import { cutAtWord } from "../../core/fields";
 import { formatChange } from "../../lib/format";
 import type { Tip } from "./ChartTip";
@@ -12,7 +13,7 @@ import type { Tip } from "./ChartTip";
 type Scale = { min: number; max: number };
 
 /** A label at the right end of a line: its text, the height of its dot and of its text, and their colours. */
-export type EndLabel = { series: number; at: number; text: string; dotY: number; y: number; dot: string; ink: string };
+export type EndLabel = { series: number; at: number; text: string; y: number; ink: string };
 
 export type XYLayout = {
   W: number; H: number;
@@ -51,7 +52,7 @@ export function seriesEnds(data: (number | null)[]): { first: number | null; las
 
 /** A series's colour at a value: a change line's green or orange around its start, otherwise its place in the palette. */
 export function valueColour(spec: ChartSpec, k: number, v: number): string {
-  if (!isChangeLine(spec)) return partColour(k);
+  if (!isChangeLine(spec)) return seriesColour(spec, k);
   const start = seriesEnds(spec.series[0].data).first ?? v;
   return v >= start ? "var(--hb-good)" : "var(--hb-warn)";
 }
@@ -79,7 +80,8 @@ export function xyLayout(spec: ChartSpec, width: number, scales: { left: Scale; 
   const H = (spec.height ?? (slotted ? COLUMNS_H : LINES_H)) + xRoom + yRoom;
   const base = H - BOTTOM - xRoom;
   const endTexts = spec.type === "line" ? lineEndTexts(spec) : [];
-  const ticks = gridTicks(spec);
+  const ticks = spec.type === "area" ? areaTicks(spec, scales.left)
+    : slotted && spec.type !== "range" ? plotTicks(scales.left) : gridTicks(spec);
   const tickRoom = ticks.length ? TICK_GAP + Math.max(...ticks.map((t) => textWidth(fmt(t, spec.unit)))) : 0;
   const left = (slotted ? 4 : SIDE) + tickRoom;
   const endRoom = endTexts.length ? Math.min(110, 14 + Math.max(...endTexts.map((e) => textWidth(e.text, 11.5)))) : 0;
@@ -104,14 +106,35 @@ export function xyLayout(spec: ChartSpec, width: number, scales: { left: Scale; 
   const longest = Math.max(...spec.x.map((label) => textWidth(String(label))));
   const minGap = slotted ? longest + 8 : Math.max(LINE_LABEL_GAP, longest + 12);
   const xLabels = xLabelsShown(n, step, minGap);
+  const lastShown = xLabels[xLabels.length - 1];
+  if (spec.type === "area" && (n - 1 - lastShown) * step >= longest + 12) xLabels.push(n - 1);
 
   const dotYs = endTexts.map((e) => yAt(e.value));
   const textYs = spreadLabels(dotYs, 14, base);
-  const placedEnds = endTexts.map((e, j) => ({ series: e.series, at: e.at, text: e.text, dotY: dotYs[j], y: textYs[j],
-    dot: valueColour(spec, e.series, e.value), ink: spec.series.length === 1 ? "var(--hb-ink)" : partColour(e.series) }));
+  const placedEnds = endTexts.map((e, j) => ({ series: e.series, at: e.at, text: e.text, y: textYs[j],
+    ink: spec.series.length === 1 ? "var(--hb-ink)" : seriesColour(spec, e.series) }));
 
   return { W: width, H, left, right, top, base, slotted, slot: columns.slot, bar: columns.bar, xAt, yAt, yOf, xLabels,
     valueLabels, ends: placedEnds, ticks };
+}
+
+/** A tightly clustered positive series gets a labeled, nonzero baseline so small movements stay visible. */
+function areaTicks(spec: ChartSpec, scale: Scale): number[] {
+  if (spec.series.length === 1) {
+    const values = spec.series[0].data.filter((v): v is number => v !== null);
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    const span = high - low;
+    if (low > 0 && span >= 1e-10 && span <= low / 2) {
+      return niceTicks(low - span * 0.35, high + span * 0.03, 4);
+    }
+  }
+  return plotTicks(scale);
+}
+
+function plotTicks(scale: Scale): number[] {
+  const span = scale.max - scale.min;
+  return Number.isFinite(span) && span >= 1e-10 ? niceTicks(scale.min, scale.max, 4) : [];
 }
 
 /** The gridline values for a chart with several lines, from its lowest value to its highest, and for a range, from
@@ -266,9 +289,9 @@ export function scatterTip(spec: ChartSpec, i: number, layout: ScatterLayout): T
   const names = axisNames(spec.title);
   const unit = spec.series[dot.series].unit ?? spec.unit;
   return {
-    x: dot.cx, y: dot.cy,
+    x: gridCoordinate(dot.cx, layout.left), y: gridCoordinate(dot.cy, layout.base),
     title: dot.point.label ?? seriesName(spec.series, dot.series),
-    rows: [{ colour: partColour(dot.series), name: `${names.x ?? "x"} ${fmt(dot.x)}`,
+    rows: [{ colour: seriesColour(spec, dot.series), name: `${names.x ?? "x"} ${fmt(dot.x)}`,
       value: `${names.y ?? "y"} ${fmt(dot.y, unit, { full: true })}` }],
   };
 }
@@ -340,7 +363,7 @@ export function waterfallTip(spec: ChartSpec, i: number, layout: WaterfallLayout
   return {
     x: layout.xAt(i), y: layout.yAt(Math.max(bar.from, bar.to)),
     title: String(spec.x[i]),
-    rows: [{ colour: bar.total ? partColour(0) : rise ? "var(--hb-good)" : "var(--hb-warn)",
+    rows: [{ colour: waterfallColour(bar),
       name: bar.total ? "Total" : rise ? "▲ increase" : "▼ decrease", value: waterfallValue(bar, unit) }],
     note: `balance ${fmt(bar.to, unit, { full: true })}`,
   };
@@ -351,7 +374,7 @@ function binTip(spec: ChartSpec, i: number, layout: XYLayout): Tip {
   const s = spec.series[0];
   const v = s.data[i] ?? null;
   const rows: Tip["rows"] = v === null
-    ? [] : [{ colour: partColour(0), name: s.name ?? "Count", value: fmt(v, unitOf(spec, s), { full: true }) }];
+    ? [] : [{ colour: seriesColour(spec, 0), name: s.name ?? "Count", value: fmt(v, unitOf(spec, s), { full: true }) }];
   return { x: layout.xAt(i), y: v === null ? layout.base : layout.yAt(v), title: String(spec.x[i]), rows,
     note: v === null ? "not counted" : undefined };
 }
@@ -363,7 +386,7 @@ function spanTip(spec: ChartSpec, i: number, layout: XYLayout): Tip {
   const unit = unitOf(spec, s);
   const band = span.low !== null && span.high !== null;
   const rows: Tip["rows"] = band
-    ? [{ colour: partColour(0), name: s.name ?? "Range", value: fmtSpan(span.low, span.high, unit, { full: true }) }]
+    ? [{ colour: seriesColour(spec, 0), name: s.name ?? "Range", value: fmtSpan(span.low, span.high, unit, { full: true }) }]
     : [];
   const ys = [span.high, span.now].flatMap((v) => (v === null ? [] : [layout.yAt(v)]));
   return { x: layout.xAt(i), y: ys.length ? Math.min(...ys) : layout.base, title: String(spec.x[i]), rows,

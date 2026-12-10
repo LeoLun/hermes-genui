@@ -2,6 +2,7 @@
 // draws itself as time moves on. A sample a formula can't work out (null) breaks its line rather than being bridged.
 // A legend under it gives each value now.
 import { useRef } from "react";
+import { FieldDots, traceDots } from "../chart/DotField";
 import { fmt, partColour } from "../chart/chartData";
 import { lineRuns } from "../chart/geometry";
 import { useWidth } from "../chart/useWidth";
@@ -43,7 +44,7 @@ export function SimChart({ piles, lines, times, index, unit }: Props) {
           return (
             <g key={k} style={{ color: partColour(k + 1) }}>
               {runs.map((run, j) => (
-                <polyline key={j} points={run.pts.map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(" ")} className="hb-sim-line" />
+                <FieldDots key={j} dots={traceDots(run.pts, PAD.left, HEIGHT - PAD.bottom)} colour="currentColor" className="hb-sim-line" />
               ))}
               {last !== null && <circle cx={x(now)} cy={y(last)} r={4.5} className="hb-sim-point" />}
             </g>

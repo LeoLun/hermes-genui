@@ -20,3 +20,6 @@ __pycache__/
 
 # Model runs from evals/run.py
 evals/results/
+
+# The local chart gallery (web/preview.mjs)
+web/preview/out/

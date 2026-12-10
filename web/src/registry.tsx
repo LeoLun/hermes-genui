@@ -57,12 +57,6 @@ import { Table } from "./blocks/table/Table";
 import { readTiles, type TilesBlock } from "./blocks/tiles/read";
 import { Tiles } from "./blocks/tiles/Tiles";
 import { readTimeline, type TimelineBlock } from "./blocks/timeline/read";
-import { Briefing } from "./blocks/briefing/Briefing";
-import { readBriefing, type BriefingBlock } from "./blocks/briefing/read";
-import { Prepared } from "./blocks/prepared/Prepared";
-import { readPrepared, type PreparedBlock } from "./blocks/prepared/read";
-import { readTracker, type TrackerBlock } from "./blocks/tracker/read";
-import { Tracker } from "./blocks/tracker/Tracker";
 import { Timeline } from "./blocks/timeline/Timeline";
 import type { BlockEntry } from "./core/types";
 
@@ -72,10 +66,8 @@ export type Block =
   | ListBlock | ProgressBlock | StreakBlock | HeatmapBlock | FlipBlock | FlowBlock | StepsBlock | LayersBlock
   | ActionsBlock | TilesBlock | ChecklistBlock | CalendarBlock | UpNextBlock | WeatherBlock | CalculatorBlock | SimulateBlock | FormBlock
   | HeadingBlock | TextBlock | StatBlock | DividerBlock | BadgeBlock | ButtonBlock | LinkBlock | ImageBlock | BarBlock
-  | ContainerBlock | TabsBlock | BriefingBlock | TrackerBlock | PreparedBlock;
+  | ContainerBlock | TabsBlock;
 
-/** The Today page's own blocks: drawn from the plugin's data, never offered to the model (not in the catalog). */
-export const PAGE_KINDS = ["briefing", "tracker", "prepared"] as const;
 
 type Registry = { [K in Block["type"]]: BlockEntry<Extract<Block, { type: K }>> };
 
@@ -90,9 +82,6 @@ export const REGISTRY: Registry = {
   calendar: { read: readCalendar, Component: ({ block }) => <Calendar {...block} /> },
   upnext: { read: readUpNext, Component: ({ block }) => <UpNext {...block} /> },
   weather: { read: readWeather, Component: ({ block }) => <Weather {...block} /> },
-  briefing: { read: readBriefing, Component: ({ block }) => <Briefing {...block} /> },
-  tracker: { read: readTracker, Component: ({ block }) => <Tracker {...block} /> },
-  prepared: { read: readPrepared, Component: ({ block }) => <Prepared {...block} /> },
   table: { read: readTable, Component: ({ block }) => <Table {...block} /> },
   list: { read: readList, Component: ({ block }) => <List {...block} /> },
   progress: { read: readProgress, Component: ({ block }) => <Progress {...block} /> },

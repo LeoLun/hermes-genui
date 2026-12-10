@@ -78,9 +78,9 @@ describe("Simulate", () => {
 describe("SimChart with a sample a formula can't work out", () => {
   it("breaks the line where the value is unknown instead of bridging the gap", () => {
     const { container } = render(<SimChart piles={[{ name: "Simple", formula: "P" }]} lines={[[100, null, 120]]} times={[0, 1, 2]} index={2} />);
-    const lines = [...container.querySelectorAll("polyline.hb-sim-line")];
+    const lines = [...container.querySelectorAll("path.hb-sim-line")];
     expect(lines.length).toBe(2);  // 0 … and … 2, with nothing drawn across the null
-    expect(lines.every((line) => line.getAttribute("points")!.split(" ").length === 1)).toBe(true);
+    expect(lines.every((line) => (line.getAttribute("d")?.match(/M/g) ?? []).length === 1)).toBe(true);
     expect(container.querySelector("circle.hb-sim-point")).toBeTruthy();
   });
 });

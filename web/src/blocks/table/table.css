@@ -31,7 +31,7 @@
   height: 34px;
   padding: 0;
   border-bottom-color: var(--hb-line-strong);
-  background: linear-gradient(var(--hb-card), var(--hb-card)), var(--hb-surface);
+  background: var(--hb-card);
 }
 .hb-table th button {
   display: flex;
@@ -75,11 +75,12 @@
 .hb-mini-bar { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: currentColor; }
 .hb-table td.hb-table-empty { color: var(--hb-muted); font-weight: 400; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .hb-sort { transition: none; } }
-.hb-section .hb-table-card { background: none; border: 0; }
+.hb-section .hb-table-card { background: none; border: 0; box-shadow: none; }
 /* Structured tables: typed columns, local filter, pages, aggregates and source chips. */
 .hb-table-structured .hb-table-grid { width: 100%; border-collapse: collapse; font-size: 13px; }
 .hb-table-structured th, .hb-table-structured td { padding: 7px 10px; border-bottom: 1px solid var(--hb-line); text-align: left; vertical-align: top; }
-.hb-table-structured th { color: var(--hb-ink-2); font-size: 11.5px; font-weight: 700; }
+.hb-table th { font-family: var(--hb-mono); }
+.hb-table-structured th { color: var(--hb-ink-2); font-size: 11.5px; font-weight: 500; }
 .hb-table-structured .hb-align-right { text-align: right; font-variant-numeric: tabular-nums; }
 .hb-table-structured .hb-align-center { text-align: center; }
 .hb-table-structured tfoot td { color: var(--hb-ink-2); font-weight: 600; border-top: 1px solid var(--hb-line-strong); }

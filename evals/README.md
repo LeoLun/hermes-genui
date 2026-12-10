@@ -29,18 +29,18 @@ It needs no Hermes, only the plugin's folder and a model behind any OpenAI-compa
 
 ```sh
 # LM Studio (its server port is in the Developer tab; 1234 by default)
-uv run --no-project --with httpx --with psutil python evals/run.py \
+uv run --no-project --with httpx python evals/run.py \
   --base-url http://localhost:1234/v1 --model gemma-4-12b
 
 # a few prompts only
-uv run --no-project --with httpx --with psutil python evals/run.py --model gemma-4-12b --only table-phones,none-capital
+uv run --no-project --with httpx python evals/run.py --model gemma-4-12b --only table-phones,none-capital
 
 # a hosted model
-EVAL_API_KEY=... uv run --no-project --with httpx --with psutil python evals/run.py \
+EVAL_API_KEY=... uv run --no-project --with httpx python evals/run.py \
   --base-url https://openrouter.ai/api/v1 --model some/model
 ```
 
-`httpx` and `psutil` are there because the plugin imports them; Hermes normally provides them.
+Hermes normally provides `httpx`, which the plugin uses for HTTP calls.
 
 Each run prints a line per prompt and a summary, and writes every detail to `evals/results/<model>-<time>.jsonl`. That
 includes the model's calls, the handler's answers and the reply. `evals/results/` is not committed.
@@ -81,7 +81,7 @@ A pull request that adds a block, or adds fields to one, comes with evidence tha
    Gemma 4 12B), and add `--markdown`:
 
    ```sh
-   uv run --no-project --with httpx --with psutil python evals/run.py \
+   uv run --no-project --with httpx python evals/run.py \
      --base-url http://localhost:1234/v1 --model gemma-4-12b --block chart --markdown
    ```
 

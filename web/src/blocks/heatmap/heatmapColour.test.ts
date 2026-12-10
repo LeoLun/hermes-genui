@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellColour, cellText, rangeOf } from "./heatmapColour";
+import { cellAppearance, cellText, rangeOf } from "./heatmapColour";
 
 const range = { low: -10, high: 10 };
 
@@ -9,16 +9,14 @@ describe("a heatmap cell's colour and text", () => {
     expect(rangeOf([[null]])).toEqual({ low: 0, high: 0 });
   });
   it("shades losses warm and gains green, deeper the bigger, on a diverging scale", () => {
-    expect(cellColour(-10, range, "diverging")).toBe("color-mix(in srgb, var(--hb-warn) 70%, transparent)");
-    expect(cellColour(10, range, "diverging")).toBe("color-mix(in srgb, var(--hb-good) 70%, transparent)");
-    expect(cellColour(5, range, "diverging")).toBe("color-mix(in srgb, var(--hb-good) 40%, transparent)");
-    expect(cellColour(0, range, "diverging")).toBe("color-mix(in srgb, var(--hb-good) 10%, transparent)");
-    expect(cellColour(null, range, "diverging")).toBe("var(--hb-well)");
+    expect(cellAppearance(-10, range, "diverging").colour).toContain("var(--hb-warn) 100%");
+    expect(cellAppearance(10, range, "diverging").colour).toContain("var(--hb-good) 100%");
+    expect(cellAppearance(5, range, "diverging").depth).toBeGreaterThan(cellAppearance(0, range, "diverging").depth);
   });
-  it("shades the accent light to dark on a sequential scale", () => {
-    expect(cellColour(-10, range, "sequential")).toBe("color-mix(in srgb, var(--hb-accent) 10%, transparent)");
-    expect(cellColour(10, range, "sequential")).toBe("color-mix(in srgb, var(--hb-accent) 70%, transparent)");
-    expect(cellColour(3, { low: 3, high: 3 }, "sequential")).toBe("color-mix(in srgb, var(--hb-accent) 70%, transparent)");
+  it("grows dots and blends the low colour into blue on a sequential scale", () => {
+    expect(cellAppearance(-10, range, "sequential").depth).toBe(0.45);
+    expect(cellAppearance(10, range, "sequential").depth).toBe(1);
+    expect(cellAppearance(3, { low: 3, high: 3 }, "sequential").colour).toContain("var(--hb-accent) 100%");
   });
   it("prints a number short, with its unit", () => {
     expect(cellText(4.125, "%")).toBe("4.1%");

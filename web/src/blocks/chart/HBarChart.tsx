@@ -1,10 +1,13 @@
 // Horizontal bars: a row per x label, read top to bottom as a ranking. Asked for as hbar, or chosen for bars whose
 // labels read better as rows (kindToDraw in chartData.ts).
 import { Fragment, useRef, useState } from "react";
-import { chartLabel, fmt, partColour, seriesName, type ChartSpec } from "./chartData";
+import { barDots, FieldDots } from "./DotField";
+import { useWidth } from "./useWidth";
+import { chartLabel, fmt, seriesColour, seriesName, type ChartSpec } from "./chartData";
 import { hbarBarOf, hbarSpan } from "./hbarLayout";  // the shared layout math — the export measures what this draws
 import { ChartTip, type Tip } from "./ChartTip";
 import { ChartLegend } from "./Legend";
+import { niceTicks } from "./geometry";
 import { pickKeys } from "./pick";
 
 /**
@@ -17,15 +20,22 @@ export function HBarChart({ spec }: { spec: ChartSpec }) {
   const [tip, setTip] = useState<Tip | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const firstTrack = useRef<HTMLDivElement>(null);
+  const trackWidth = useWidth(firstTrack);
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
 
-  const { lo, span, zeroAt } = hbarSpan(spec);  // one scale for every row (hbarLayout.ts)
+  const { lo, hi, span, zeroAt } = hbarSpan(spec);  // one scale for every row (hbarLayout.ts)
   const single = spec.series.length === 1;
   const signed = lo < 0;
+  const thickness = single ? 18 : 12;
   const colourOf = (k: number, v: number) => {
-    if (!single || !signed) return partColour(k);
+    if (!single || !signed) return seriesColour(spec, k);
     return v >= 0 ? "var(--hb-good)" : "var(--hb-warn)";
   };
+  const axis = Number.isFinite(hi - lo) && hi - lo >= 1e-10
+    ? niceTicks(lo, hi, trackWidth < 160 ? 2 : 4).filter((value) => value >= lo && value <= hi)
+    : [];
+  const axisPosition = (value: number) => `${((value - lo) / span) * 100}%`;
   const unitOf = (k: number) => spec.series[k].unit ?? spec.unit;
   const barOf = (v: number) => hbarBarOf(v, span, zeroAt);
 
@@ -48,12 +58,12 @@ export function HBarChart({ spec }: { spec: ChartSpec }) {
     setTip({ x: t.left - b.left + (t.width * end) / 100, y: t.top - b.top, title: String(spec.x[i]), rows });
   }
 
-  const shade = (i: number) => (picked === null || picked === i ? 1 : 0.55);
+  const shade = (i: number) => (picked === null || picked === i ? 1 : 0.32);
   const rowEvents = (i: number) => ({ onPointerEnter: () => pick(i), onPointerDown: () => pick(i) });
   return (
     <figure className="hb-card hb-chart">
       <figcaption className="hb-chart-title">{spec.title ?? spec.series[0].name ?? "Chart"}</figcaption>
-      {!single && <ChartLegend series={spec.series} />}
+      {!single && <ChartLegend spec={spec} />}
       <div ref={box} className="hb-hbar-box">
         <div className={`hb-hbar-grid${single ? "" : " hb-hbar-many"}`} role="img" aria-label={chartLabel(spec)}
           style={spec.height ? { minHeight: spec.height } : undefined}
@@ -61,16 +71,26 @@ export function HBarChart({ spec }: { spec: ChartSpec }) {
           {spec.x.map((label, i) => (
             <Fragment key={i}>
               <div className="hb-hbar-label" {...rowEvents(i)}>{label}</div>
-              <div className="hb-hbar-tracks" ref={(el) => { tracks.current[i] = el; }} {...rowEvents(i)}>
+              <div className="hb-hbar-tracks" ref={(el) => { tracks.current[i] = el; if (i === 0) firstTrack.current = el; }} {...rowEvents(i)}>
                 {spec.series.map((s, k) => {
                   const v = s.data[i] ?? null;
                   const bar = v === null ? null : barOf(v);
                   return (
                     <div key={k} className="hb-hbar-track">
+                      {axis.filter((value) => value !== 0 || !signed).map((value) => (
+                        <div key={value} className="hb-hbar-rule" style={{ left: axisPosition(value) }} />
+                      ))}
                       {signed && <div className="hb-hbar-zero" style={{ left: `${zeroAt}%` }} />}
                       {v !== null && bar && (
-                        <div className="hb-hbar-bar" style={{ left: `${bar.left}%`, width: `${bar.width}%`,
-                          background: colourOf(k, v), opacity: shade(i) }} />
+                        <div className="hb-hbar-bar" data-direction={v < 0 ? "left" : "right"}
+                          style={{ left: `${bar.left}%`, width: `${bar.width}%`, color: colourOf(k, v), opacity: shade(i) }}>
+                          <svg width="100%" height="100%" aria-hidden="true">
+                            <FieldDots
+                              dots={barDots(v < 0 ? (trackWidth * bar.width) / 100 : 0,
+                                v < 0 ? 0 : (trackWidth * bar.width) / 100, thickness / 2, thickness, true)}
+                              colour="currentColor" />
+                          </svg>
+                        </div>
                       )}
                     </div>
                   );
@@ -85,6 +105,11 @@ export function HBarChart({ spec }: { spec: ChartSpec }) {
               </div>
             </Fragment>
           ))}
+          {axis.length > 1 && (
+            <div className="hb-hbar-axis" aria-hidden="true">
+              {axis.map((value) => <span key={value} style={{ left: axisPosition(value) }}>{fmt(value, unitOf(0))}</span>)}
+            </div>
+          )}
         </div>
         <ChartTip tip={tip} />
       </div>

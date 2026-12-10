@@ -1,4 +1,4 @@
-// Putting text in a chat's message box from anywhere. In a chat the box is there; on the Today page there is none,
+// Putting text in a chat's message box from anywhere. In a chat the box is there; on a dashboard page there is none,
 // so a new chat is opened first and the text goes in once its box is ready. Returns whether the text landed, so a tap
 // never fails silently.
 export type OpenHost = {

@@ -17,6 +17,7 @@
 //    must stand on its own. The words above the picture are the figure's own: title, headline, legend, the
 //    caveat (a projection note must not vanish from the file it qualifies), and the source line.
 //  · saveBlob: bytes to a named host download. Nothing here sends a word to the composer.
+import { barDots, fieldDotPaths } from "../blocks/chart/DotField";
 import { csvOf } from "./csv";
 import type { ChartSpec } from "../blocks/chart/chartData";
 import type { StructuredTable, TableBlock } from "../blocks/table/read";
@@ -80,6 +81,8 @@ export function captionLines(figure: HTMLElement): CaptionLine[] {
   line(title, title?.textContent?.trim() ?? "");
   const figureEl = figure.querySelector(".hb-chart-figure");
   line(figureEl, (figureEl?.textContent ?? "").trim());
+  const trend = figure.querySelector(".hb-area-change");
+  line(trend, trend?.textContent?.trim() ?? "");
   for (const item of figure.querySelectorAll(".hb-legend-item")) {
     const swatch = item.querySelector<HTMLElement>(".hb-legend-dot");
     // The parts of an item's line: its own name word, then the value and note spans — joined with a space,
@@ -98,7 +101,8 @@ export function captionLines(figure: HTMLElement): CaptionLine[] {
     const words = [...row.querySelectorAll("td")]
       .filter((td) => !td.classList.contains("hb-pie-swatch"))
       .map((td) => (td.textContent ?? "").trim()).filter(Boolean).join(" ");
-    line(row, words, sw ? getComputedStyle(sw).backgroundColor : undefined);
+    const paint = sw && getComputedStyle(sw);
+    line(row, words, paint?.backgroundImage.startsWith("radial-gradient(") ? paint.color : paint?.backgroundColor);
   }
   // The horizontal-bar chart names its value axis under the bars, outside the picture: keep its units.
   const axis = figure.querySelector(".hb-chart-axis-note");
@@ -236,6 +240,11 @@ export function hbarSvg(figure: HTMLElement, spec: ChartSpec): HbarPicture | nul
       + `fill="${esc(lf.ink)}">${esc(labelWord)}</text>`);
     const tracks = [...trackEls[i].querySelectorAll<HTMLElement>(".hb-hbar-track")];
     tracks.forEach((track, k) => {
+      for (const guide of track.querySelectorAll<HTMLElement>(".hb-hbar-rule")) {
+        const r = fit(rel(guide));
+        parts.push(`<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" `
+          + `height="${r.h.toFixed(1)}" fill="${esc(sample(guide) || "#999")}"/>`);
+      }
       const zero = track.querySelector<HTMLElement>(".hb-hbar-zero");
       if (zero) {
         const zr = fit(rel(zero));
@@ -245,8 +254,18 @@ export function hbarSvg(figure: HTMLElement, spec: ChartSpec): HbarPicture | nul
       const bar = track.querySelector<HTMLElement>(".hb-hbar-bar");
       if (!bar) return;  // a null value has no bar drawn, so none in the picture either
       const br = fit(rel(bar));
+      const direction = bar.dataset.direction;
+      const fill = direction ? "none" : sample(bar) || "#888";
       parts.push(`<rect data-bar="${i}:${k}" x="${br.x.toFixed(1)}" y="${br.y.toFixed(1)}" `
-        + `width="${br.w.toFixed(1)}" height="${br.h.toFixed(1)}" rx="3" fill="${esc(sample(bar) || "#888")}"/>`);
+        + `width="${br.w.toFixed(1)}" height="${br.h.toFixed(1)}" rx="3" fill="${esc(fill)}"/>`);
+      if (direction) {
+        const colour = esc(getComputedStyle(bar).color);
+        const leftward = direction === "left";
+        const dots = barDots(leftward ? br.w : 0, leftward ? 0 : br.w, br.h / 2, br.h, true);
+        parts.push(`<g transform="translate(${br.x.toFixed(1)} ${br.y.toFixed(1)})">`
+          + fieldDotPaths(dots).map(({ d, opacity }) => `<path d="${d}" fill="${colour}" opacity="${opacity}"/>`).join("")
+          + "</g>");
+      }
     });
     const spans = [...valueEls[i].querySelectorAll<HTMLElement>("span")];
     spans.forEach((span, k) => {
@@ -258,6 +277,13 @@ export function hbarSvg(figure: HTMLElement, spec: ChartSpec): HbarPicture | nul
         + `font-size="${esc(vf.size)}" fill="${esc(vf.ink)}">${esc(word)}</text>`);
     });
   });
+  for (const label of grid.querySelectorAll<HTMLElement>(".hb-hbar-axis span")) {
+    const r = rel(label);
+    const font = look(label, "#666");
+    parts.push(`<text x="${(r.x + r.w / 2).toFixed(1)}" y="${(r.y + r.h / 2).toFixed(1)}" `
+      + `text-anchor="middle" dominant-baseline="central" font-family="${esc(font.family)}" `
+      + `font-size="${esc(font.size)}" fill="${esc(font.ink)}">${esc(label.textContent ?? "")}</text>`);
+  }
   return { width: pictureW, height: pictureH, body: parts.join("") };
 }
 
@@ -294,16 +320,18 @@ export function serializeSvg(svg: SVGSVGElement): string {
     }
     return "640";
   };
-  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  clone.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns", "http://www.w3.org/2000/svg");
   clone.setAttribute("width", px("width", box.width));
   clone.setAttribute("height", px("height", box.height));
   for (const [i, src] of sources.entries()) {
     const dst = copies[i];
     if (!dst) continue;
     const cs = getComputedStyle(src);
-    if (cs.display === "none" || cs.visibility === "hidden") { dst.remove(); continue; }
+    if (!src.closest("defs") && (cs.display === "none" || cs.visibility === "hidden")) { dst.remove(); continue; }
     for (const prop of PAINT) {
-      const value = cs.getPropertyValue(prop);
+      // A local paint server must keep its fragment when the drawing is loaded from a blob URL.
+      const attr = src.getAttribute(prop);
+      const value = attr?.startsWith("url(#") ? attr : cs.getPropertyValue(prop);
       if (value) (dst as SVGGraphicsElement).style.setProperty(prop, value);
     }
   }
@@ -334,13 +362,13 @@ function canvasPng(canvas: HTMLCanvasElement): Promise<Blob | null> {
 /** A chart as a PNG blob: its words composited above its picture, at
  *  PNG_SCALE, on an OPAQUE backdrop — the page's own colours, composited, never a translucent one floating on
  *  whatever surface the reader opens the file over. The picture is the chart's own SVG where one was drawn; for
- *  the horizontal-bar kind (pure DOM drawing) is rebuilt by MEASURING that drawing's laid-out boxes. Null when
+ *  horizontal bars combine HTML labels with SVG marks, so their export is measured from the full layout. Null when
  *  there is neither a picture nor a 2D context here (tests). */
 export async function chartPng(
   figure: HTMLElement, opts: { spec?: ChartSpec } = {},
 ): Promise<Blob | null> {
   const backdrop = opaqueBackdrop(figure);  // read the paint before image decoding yields to another render
-  const svg = figure.querySelector<SVGSVGElement>("svg");
+  const svg = figure.querySelector(".hb-hbar-box") ? null : figure.querySelector<SVGSVGElement>("svg");
   let svgWidth = 0;
   let svgHeight = 0;
   let document_: string;

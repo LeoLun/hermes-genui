@@ -34,6 +34,9 @@ function XYChart({ spec }: { spec: ChartSpec }) {
   const svg = useRef<SVGSVGElement>(null);
   const width = useWidth(plot);
   const [hover, setHover] = useState<number | null>(null);
+  const [selection, setSelection] = useState<{ type: ChartSpec["type"]; index: number } | null>(null);
+  const focused = selection?.type === spec.type && selection.index < spec.series.length ? selection.index : null;
+  const toggleSeries = (k: number) => setSelection(focused === k ? null : { type: spec.type, index: k });
   const gid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const n = spec.x.length;
   const piled = spec.type === "stacked" || spec.type === "area";  // the series pile on each other
@@ -56,8 +59,8 @@ function XYChart({ spec }: { spec: ChartSpec }) {
     || (spec.type === "line" && spec.series.length > 1);
   const wide = spec.type === "line" && n >= WIDE_FROM;
   return (
-    <figure className={`hb-card hb-chart${wide ? " hb-chart-wide" : ""}`}>
-      <Headline spec={spec} hover={hover} />
+    <figure className={`hb-card hb-chart${spec.type === "area" ? " hb-area" : ""}${wide ? " hb-chart-wide" : ""}`}>
+      <Headline spec={spec} hover={hover} focused={focused} />
       <div ref={plot} className="hb-chart-plot">
         <svg ref={svg} width="100%" height={layout.H} viewBox={`0 0 ${layout.W} ${layout.H}`} className="hb-chart-svg"
           role="img" aria-label={chartLabel(spec)} {...pickKeys(n, hover, setHover)}
@@ -65,11 +68,11 @@ function XYChart({ spec }: { spec: ChartSpec }) {
           onPointerLeave={() => setHover(null)}>
           <XLabels spec={spec} layout={layout} />
           <AxisTitles spec={spec} layout={layout} />
-          {spec.type === "range" && layout.ticks.length > 0 && <Gridlines spec={spec} layout={layout} />}
-          {spec.type === "line" && <LineMarks spec={spec} layout={layout} gid={gid} hover={hover} />}
-          {spec.type === "bar" && <BarMarks spec={spec} layout={layout} hover={hover} />}
-          {spec.type === "stacked" && bands && <StackMarks bands={bands} layout={layout} hover={hover} />}
-          {spec.type === "area" && bands && <AreaMarks bands={bands} layout={layout} />}
+          {spec.type !== "line" && layout.ticks.length > 0 && <Gridlines spec={spec} layout={layout} />}
+          {spec.type === "line" && <LineMarks spec={spec} layout={layout} gid={gid} hover={hover} focused={focused} />}
+          {spec.type === "bar" && <BarMarks spec={spec} layout={layout} hover={hover} focused={focused} />}
+          {spec.type === "stacked" && bands && <StackMarks spec={spec} bands={bands} layout={layout} hover={hover} focused={focused} />}
+          {spec.type === "area" && bands && <AreaMarks bands={bands} layout={layout} focused={focused} hover={hover} />}
           {spec.type === "combo" && <ComboMarks spec={spec} layout={layout} hover={hover} />}
           {spec.type === "histogram" && <HistogramMarks spec={spec} layout={layout} hover={hover} />}
           {spec.type === "range" && <RangeMarks spec={spec} layout={layout} hover={hover} />}
@@ -77,8 +80,10 @@ function XYChart({ spec }: { spec: ChartSpec }) {
         </svg>
         <ChartTip tip={tip} />
       </div>
-      {multiLegend && <ChartLegend series={spec.series} />}
-      {piled && spec.series.length > 1 && <ChartLegend series={spec.series} at={hover ?? lastIndex(spec)} unit={spec.unit} />}
+      {multiLegend && <ChartLegend spec={spec} focused={focused} onSelect={spec.type === "combo" ? undefined : toggleSeries} />}
+      {piled && spec.series.length > 1 && (
+        <ChartLegend spec={spec} at={hover ?? lastIndex(spec)} unit={spec.unit} focused={focused} onSelect={toggleSeries} />
+      )}
       {spec.caveat && <div className="hb-chart-caveat">{spec.caveat}</div>}
       {spec.source && <div className="hb-chart-source">{spec.source}</div>}
     </figure>
@@ -87,8 +92,8 @@ function XYChart({ spec }: { spec: ChartSpec }) {
 
 /** The index of the first series's last value (gaps skipped): where the headline number is read when nothing is
  *  picked. */
-function lastIndex(spec: ChartSpec): number {
-  const { last } = seriesEnds(spec.series[0].data);
+function lastIndex(spec: ChartSpec, series = 0): number {
+  const { last } = seriesEnds(spec.series[series].data);
   return last < 0 ? spec.x.length - 1 : last;
 }
 
@@ -102,23 +107,28 @@ function headlineAt(spec: ChartSpec): number {
  *  chart's number is the whole pile; the other series's values sit beside it. A histogram shows the picked or tallest
  *  bin's count beside how many it counted, a range the picked window's dot (both ends when there is no dot). figure:
  *  false keeps only the title. */
-function Headline({ spec, hover }: { spec: ChartSpec; hover: number | null }) {
+function Headline({ spec, hover, focused }: { spec: ChartSpec; hover: number | null; focused: number | null }) {
   const piled = spec.type === "stacked" || spec.type === "area";
-  const pct = spec.type === "line" ? changePct(spec.series[0].data) : null;
-  const shown = hover ?? headlineAt(spec);
+  const singleArea = spec.type === "area" && spec.series.length === 1;
   const first = spec.series[0];
-  const unit = piled ? spec.unit : first.unit ?? spec.unit;
+  const primaryIndex = spec.type === "stacked" ? 0 : focused ?? 0;
+  const primary = spec.series[primaryIndex];
+  const pct = spec.type === "line" || singleArea ? changePct(primary.data) : null;
+  const shown = hover ?? (primaryIndex === 0 ? headlineAt(spec) : lastIndex(spec, primaryIndex));
+  const total = piled && (focused === null || spec.type === "stacked");
+  const unit = total && !singleArea ? spec.unit : primary.unit ?? spec.unit;
   const hist = spec.type === "histogram";
   const span = spec.type === "range" ? first.span?.[shown] ?? null : null;
   const counted = hist ? binTotals(first.data) : null;
   const big = hist ? first.data[shown] ?? null
     : span ? span.now ?? fmtSpan(span.low, span.high, unit)
-      : piled ? totalAt(spec.series, shown) : first.data[shown] ?? null;
-  const listed = piled ? [] : spec.series.slice(1);  // a pile's parts have their values in the legend
+      : total ? totalAt(spec.series, shown) : primary.data[shown] ?? null;
+  const listed = piled ? [] : spec.series.filter((_, k) => k !== primaryIndex);
   const withFigure = spec.figure !== false;
   // The bin's range, the window behind a dot, or the hovered x label: what the big number is about.
   const at = [
     hover !== null || hist || span ? String(spec.x[shown]) : "",
+    focused !== null && !total ? primary.name : "",
     counted ? `${counted.total} counted` : "",
     span && span.now !== null && span.low !== null && span.high !== null ? fmtSpan(span.low, span.high, unit) : "",
   ].filter(Boolean).join(" · ");
@@ -126,11 +136,11 @@ function Headline({ spec, hover }: { spec: ChartSpec; hover: number | null }) {
     <>
       <figcaption className="hb-chart-head">
         <span className="hb-chart-title">{spec.title ?? spec.series[0].name ?? "Chart"}</span>
-        {pct !== null && withFigure && <span className={`hb-chip ${pct >= 0 ? "hb-chip-good" : "hb-chip-warn"}`}>{pct >= 0 ? "▲" : "▼"} {Math.abs(pct).toFixed(1)}%</span>}
+        {!singleArea && pct !== null && withFigure && <span className={`hb-chip ${pct >= 0 ? "hb-chip-good" : "hb-chip-warn"}`}>{pct >= 0 ? "▲" : "▼"} {Math.abs(pct).toFixed(1)}%</span>}
       </figcaption>
       {withFigure && (
         <div className="hb-chart-figure">
-          <span className="hb-chart-big">{big === null ? "–" : typeof big === "string" ? big : fmt(big, unit)}</span>
+          <span className="hb-chart-big">{big === null ? "–" : typeof big === "string" ? big : fmt(big, unit, { full: singleArea })}</span>
           <span className="hb-chart-at">
             {at}
             {listed.map((s, k) => {
@@ -138,6 +148,11 @@ function Headline({ spec, hover }: { spec: ChartSpec; hover: number | null }) {
               return v === null ? null : <span key={k} className="hb-chart-other">{s.name ? `${s.name} ` : ""}{fmt(v, s.unit ?? spec.unit)}</span>;
             })}
           </span>
+        </div>
+      )}
+      {singleArea && pct !== null && withFigure && (
+        <div className="hb-area-change" data-up={pct >= 0}>
+          {pct >= 0 ? "↗" : "↘"} {Math.abs(pct).toFixed(2)}%
         </div>
       )}
     </>

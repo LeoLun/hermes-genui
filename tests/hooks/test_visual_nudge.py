@@ -28,14 +28,9 @@ def test_multimodal_messages_are_read_from_their_text_parts():
     assert nudge.visual_nudge(user_message=parts, platform="local")
 
 
-def test_things_to_keep_on_screen_get_the_keep_reminder():
-    for ask in ["put NVDA and Pune weather on my Today page", "always show my CPU and RAM",
-                "keep an eye on my scheduled tasks on the Today page", "pin it to my sidebar",
-                "put NVDA in my ticker", "pin Tokyo time to the status bar"]:
-        assert nudge.visual_nudge(ask, "local") == nudge.KEEP_REMINDER, ask
-    # Today page: the today-page recipe. A dashboard kept as a sidebar page: board_page. No ticker to send anyone to.
-    assert "today-page recipe" in nudge.KEEP_REMINDER and "board_page keep" in nudge.KEEP_REMINDER
-    assert "live_board" not in nudge.KEEP_REMINDER and "no status-bar ticker" in nudge.KEEP_REMINDER
+def test_sidebar_asks_get_the_keep_reminder():
+    assert nudge.visual_nudge("pin it to my sidebar", "local") == nudge.KEEP_REMINDER
+    assert "board_page keep" in nudge.KEEP_REMINDER
 
 
 def test_one_off_dashboards_and_prices_still_get_the_block_reminder():
@@ -45,7 +40,7 @@ def test_one_off_dashboards_and_prices_still_get_the_block_reminder():
 
 
 def test_asks_to_keep_something_on_screen_get_nothing_off_desktop():
-    assert nudge.visual_nudge("put NVDA on my Today page", "telegram") is None
+    assert nudge.visual_nudge("pin it to my sidebar", "telegram") is None
 
 
 def test_ordinary_uses_of_ticker_sidebar_and_pin_are_not_asks_to_keep_something():
@@ -55,9 +50,6 @@ def test_ordinary_uses_of_ticker_sidebar_and_pin_are_not_asks_to_keep_something(
     assert nudge.visual_nudge("Compare AAPL and MSFT, ticker symbols included", "local") == nudge.MENU_REMINDER
 
 
-def test_personal_dashboard_asks_get_the_assistant_reminder():
-    for ask in ["create my personal dashboard", "be my assistant", "watch my mail and calendar",
-                "set up a personal assistant"]:
-        assert nudge.visual_nudge(ask, "local") == nudge.ASSISTANT_REMINDER, ask
-    assert "personal-assistant" in nudge.ASSISTANT_REMINDER
-    assert nudge.visual_nudge("create my personal dashboard", "telegram") is None
+def test_the_plugin_has_no_personal_assistant_prompt():
+    assert nudge.visual_nudge("create my personal dashboard", "local") == nudge.MENU_REMINDER
+    assert nudge.visual_nudge("watch my mail and calendar", "local") is None

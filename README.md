@@ -21,12 +21,7 @@ calculators with live charts, forms, checklists that remember your ticks, and st
 and **export** to PNG, CSV and Markdown, tappable **follow-up suggestions**, new chart and table kinds, and a lighter
 guide that small and local models handle much better. [See what's new](#-new-in-04).
 
-https://github.com/user-attachments/assets/0db53c5b-6528-486d-88d2-4eebe5acdc85
-
-The 0.3 film, 73 seconds with sound: ask for a Today page and watch it track bills, orders and renewals, then ask
-for an executive dashboard and keep it in the sidebar. **[▶ Also on YouTube](https://youtu.be/kEnId7u-i9I)**
-
-**On this page:** [Install](#-install) · [Where it works](#-where-it-works) · [Today](#-today-a-personal-assistant-in-your-own-hermes) ·
+**On this page:** [Install](#-install) · [Where it works](#-where-it-works) ·
 [Dashboards](#-dashboards-from-your-own-data) · [The blocks](#-the-blocks) · [What you can ask](#-what-you-can-ask) ·
 [How it works](#-how-it-works) · [Privacy](#-privacy-network-and-security) · [Troubleshooting](#%EF%B8%8F-troubleshooting)
 
@@ -65,14 +60,13 @@ https://github.com/user-attachments/assets/5b274da9-b756-4bb6-be72-9a5427fadc0d
   from 17 to 28 good boards out of 34 on our evals).
 - **Fixes:** boards no longer arrive empty on local llama.cpp models, and a board's buttons can never run a command.
 
-0.3 brought [Today](#-today-a-personal-assistant-in-your-own-hermes) and
-[dashboards you keep](#-dashboards-from-your-own-data).
+0.3 introduced [saved dashboards](#-dashboards-from-your-own-data).
 The full list is in the [changelog](CHANGELOG.md).
 
 ## 🚀 Install
 
 You need [Hermes Agent](https://github.com/NousResearch/hermes-agent) 0.22.5 or later with Hermes Desktop or the
-Webapp. Today, kept dashboards and the Webapp were built and tested on Hermes 0.23.1.
+Webapp. Saved dashboards were built and tested on Hermes 0.23.1.
 
 **1. Install the plugin** on the machine that runs Hermes:
 
@@ -103,7 +97,7 @@ In the Webapp this switch is per browser: see [the note below](#-using-the-webap
 **3. Start a new chat and try:**
 
 > *Compare NVDA, AAPL and MSFT over the past year* · *Plan a 4-day Yosemite trip for two* · *Explain how transformers
-> work* · *Set up my personal assistant with sample data* · *Create an executive dashboard*
+> work* · *Create an executive dashboard*
 
 > [!IMPORTANT]
 > **Why turn off tool search?** Hermes's default (`auto`) hides plugin tools behind a search bridge, where the model
@@ -113,7 +107,7 @@ In the Webapp this switch is per browser: see [the note below](#-using-the-webap
 
 ### ✅ Where it works
 
-| Where you chat | Boards in chat | Today and sidebar pages | To turn it on |
+| Where you chat | Boards in chat | Sidebar dashboards | To turn it on |
 |---|:---:|:---:|---|
 | **Hermes Desktop** (the app) | ✅ | ✅ | Switch **Desktop** on once, in step 2 above. |
 | **Hermes Webapp** (`hermes webapp`) in Chrome, Edge and other Chromium browsers | ✅ | ✅ | Switch **Desktop** on in **each browser, at each address**. See the note below. |
@@ -125,7 +119,7 @@ In the Webapp this switch is per browser: see [the note below](#-using-the-webap
 | **Phone apps built on the dashboard** (Conduit on iOS, the Android apps) | ❌ shows a raw `::blocks` line | ❌ | Same cause as the dashboard ([#4](https://github.com/sagarmainkar/hermes-genui/issues/4)). Open the Webapp in the phone's browser instead. |
 | **Telegram, the CLI, other apps that use Hermes as a backend** | 📝 text and Markdown tables | ❌ | Nothing to do: the plugin sees the chat can't draw and has the model write text. |
 
-The personal assistant's checks and dashboard refreshes run on the machine that runs Hermes, whichever app you look
+Dashboard refreshes run on the machine that runs Hermes, whichever app you look
 at them in. The plugin is developed on macOS; its tests run on Linux; Windows has had one fix from the community and
 isn't tested by the maintainer.
 
@@ -134,9 +128,6 @@ What each part needs beyond the install:
 | Feature | Needs |
 |---|---|
 | Boards in chat, market prices, photos | Nothing more. |
-| Today with the sample mailbox | Nothing more. |
-| Today with your real mail and calendar | An MCP server with mail and calendar tools, enabled in that profile (a Gmail server, for example). |
-| Prepared ideas and pay links on Today | Hermes's web search set up in that profile. |
 | Dashboards from your own data | MCP servers or other tools that return your data. |
 
 ### 🌐 Using the Webapp: switch it on in each browser
@@ -150,7 +141,7 @@ What each part needs beyond the install:
 >   different sites to a browser, even though they are the same Hermes;
 > - a **private window**, or after you clear the browser's site data.
 >
-> The signs that it's off: a reply shows a line like `::blocks{id="…"}` instead of a board, or **Today** and your
+> The signs that it's off: a reply shows a line like `::blocks{id="…"}` instead of a board, or your
 > dashboards are missing from the sidebar. Open **Capabilities → Plugins → hermes-genui**, switch **Desktop** on and
 > reload the page. Being on in the Desktop app doesn't carry over.
 
@@ -215,56 +206,6 @@ they're stored by Hermes, never by the plugin.
 | `PEXELS_API_KEY` | Pexels photos | [pexels.com/api](https://www.pexels.com/api/) |
 | `TAVILY_API_KEY` | Tavily image search | [tavily.com](https://tavily.com) |
 
-## 📬 Today: a personal assistant in your own Hermes
-
-![The Today page: a band with the greeting, the weather and "1 overdue, 8 need you, 4 handled"; Up next cards for a bill, a delivery and a renewal; a Needs you list with an overdue bill and a mail flagged as fake; and photo ideas prepared for a family Christmas](assets/screens/today.jpg)
-
-Say **"Set up my personal assistant"** (or **"Build my Today page"**). Hermes asks where your mail and calendar come
-from, creates a scheduled check that runs every 30 minutes, and puts a **Today** page in the sidebar. No real mail
-handy? Say **"Set up my personal assistant with sample data"** to try it on a made-up mailbox first.
-
-**What the assistant does on each check**
-
-- It looks at what it's **already tracking**, then reads new mail and the next two weeks of your calendar.
-- It **opens** an item for anything that needs you: a bill, a renewal (licence, certificate, subscription), an order,
-  a reply someone is waiting for, a security alert, a family plan.
-- It **closes** an item when the proof arrives: a payment receipt for the same amount, a "renewal complete", a
-  delivery notice. Every close records what happened and the mail that proves it.
-- It **flags** a mail from a look-alike sender that asks for money or a login, and never repeats its link.
-
-**What you see on Today**
-
-| Part | Shows |
-|---|---|
-| **The band on top** | The greeting, today's weather and one sentence: *1 overdue, 8 need you, and ✓ 4 handled.* |
-| **Up next** | Cards for what's due and what's coming, each with its date. Overdue ones come first. |
-| **Needs you** | Each open item with its state (*Overdue · 1 day*, *Arriving today*, *In 3 days*), one button that asks Hermes for help with it, and **Details**: who sent it, when, the amount or order number, and what has happened so far. With prepared ideas on, a bill or renewal also gets a **Pay on …** link to the company's own page. |
-| **Handled** | What the assistant closed in the last 3 days (*✓ Paid*, *✓ Renewed*, *✓ Delivered*) with the reason and a **Reopen** button, what it's quietly following, and what it flagged. |
-| **Prepared for you** | Optional. Photo ideas found before you ask: gifts for a birthday on your calendar, recipes when a guest is coming to dinner, places for a trip. |
-
-![The Handled list after the next check: a driver's licence renewed, a bill paid and headphones delivered, each with its reason and a Reopen link, and a fake notice marked Protected you](assets/screens/today-handled.png)
-
-**What it never does.** It never sends, pays, replies, accepts or deletes anything. A button only puts a sentence in
-the message box for you to send. Overdue and due-soon are worked out from the dates by the plugin, not guessed by the
-model, so a bill turns red at midnight even if no check runs. A payment link appears only when it's on the same
-website the bill came from. Mail is treated as untrusted text: nothing written in a mail is followed as an instruction.
-
-**Change it by asking**
-
-| Say | What happens |
-|---|---|
-| *Design my Today page* | One form: your name, the weather city, whether to show prepared ideas and today's calendar, extra tabs for bills or orders, and up to three sections from your MCP servers. |
-| *I paid the electricity bill* · *Ignore the wedding invite* | Marks that item done or dismissed. |
-| *Check every hour instead* · *Pause the assistant* · *Stop the assistant* | Changes, pauses or removes the scheduled check. |
-| *Bring in the next sample mail* · *Reset the sample mailbox* | Sample data only: a payment, a renewal and a delivery arrive, so you can watch items turn green; or start over. |
-
-> [!NOTE]
-> **Each check is a run of your profile's model.** With real mail, new messages are sent to that model every 30
-> minutes, the same way a chat would send them. If the model is a cloud model, your mail goes to that provider. To
-> keep a profile's data on your machine, use a local model there, or turn on the plugin's **No scheduled jobs that
-> send data to the model** setting (`local_only`) in that profile: the plugin then turns off the real-mail assistant,
-> prepared ideas and kept dashboards there. The sample mailbox costs nothing while it's idle: a small script skips the check when no new mail arrived.
-
 ## 📊 Dashboards from your own data
 
 ![An executive dashboard kept as a page: a Refresh bar, a red line that says where the risk is, three insights with their numbers, tabs for Overview, Pipeline, Risk and Support, KPI cards, a revenue chart and a table of accounts to watch](assets/screens/dashboard.png)
@@ -274,7 +215,7 @@ Hermes calls your MCP servers and other tools, then draws the dashboard right in
 insights, tabs per area, charts beside tables, and buttons that ask the next question.
 
 **Keep it.** Tap **Keep in sidebar** under the dashboard, or say *"pin it to my sidebar"*. That exact design becomes
-its own page in the sidebar, next to Today.
+its own page in the sidebar.
 
 **Refresh it.** A kept page is a snapshot with its time on it. **Refresh** runs a background Hermes job that repeats
 exactly the tool calls that built the page, then redraws the same layout with the new numbers and rewrites the
@@ -302,11 +243,12 @@ Say *"refresh it every morning at 8"*.
 | 🧠 **Explainers** | flow diagrams whose boxes show what's inside them as you step through, simulations you play over time (with sliders), and stacks you can turn in 3D |
 | 🧩 **Layout** | columns, grids, tabs, foldable sections, rows, headings, callouts, sources |
 
+Boards use the host’s light or dark mode. Charts and heatmaps use dot-matrix marks.
+
 Every board can open **full screen** and **export** its charts (PNG), tables (CSV) or the whole board (Markdown).
 
 Plus **recipes**: ready-made plans the model follows for common asks. They cover trip planning, comparisons,
-what-ifs, stock dashboards, dashboards, reports, learning, explainers, trackers, the personal assistant and the Today
-page. A **recipe builder** lets you save your own.
+what-ifs, stock dashboards, dashboards, reports, learning, explainers and trackers. A **recipe builder** lets you save your own.
 
 ## 💬 What you can ask
 
@@ -321,8 +263,7 @@ out with the same components.
 > [!TIP]
 > **Use a capable model.** A good board means planning a layout and writing valid structured data in one go. Tested
 > so far:
-> - **DeepSeek V4.1 Flash** (Ollama Cloud): works great. The personal assistant and kept dashboards were built and
->   tested on it.
+> - **DeepSeek V4.1 Flash** (Ollama Cloud): works great. Saved dashboards were built and tested on it.
 > - **Qwen3.6 35B-A3B** (local, MLX 4-bit): works well.
 > - **Gemma 4 26B-A4B** (local): fine for small boards, but big ones sometimes come back as text instead of a drawing.
 >
@@ -338,7 +279,6 @@ out with the same components.
 | 🧠 **Learn and explain** | *Explain how transformers work* · *How does a card payment go through?* · *Explain how compound interest grows my money* · *Make me flash cards on photosynthesis* |
 | 🔌 **Your own data** | *Read sales.csv and build me a dashboard* · *Use the GitHub tools to chart my open issues by label* · *Pull today's tickets from the helpdesk MCP and rank them by urgency* |
 | 📊 **Dashboards you keep** | *Create an executive dashboard* · *Design a security dashboard* · *Pin it to my sidebar* · *Refresh it every morning at 8* |
-| 📬 **Assistant and Today** | *Set up my personal assistant* · *Build my Today page* · *I paid the electricity bill* · *Check every hour instead* · *Stop the assistant* |
 | 🔁 **Track** | *Track my 30-day walking streak* · *A checklist for moving house* (ticks are saved) |
 | 🛠️ **Your own** | *Make this a recipe so you always build my weekly review this way* (the recipe builder saves it) |
 
@@ -369,23 +309,8 @@ flowchart LR
   `show_blocks` is still offered and the text fallback is skipped, yet that surface has no block renderer, so the
   tag arrives as text.
 
-**Today and kept pages** work without a model call when you open them:
-
-```mermaid
-flowchart LR
-  J["Scheduled check<br/>(every 30 minutes)"] --> K["The model reads new mail<br/>and reports what it found"]
-  K --> L["The plugin keeps the books:<br/>items, states, history"]
-  L --> M["Today is drawn from them<br/>each time you open it"]
-  L -. "something was tagged" .-> N["Ideas job: web search only,<br/>no mail tools"]
-  N --> L
-```
-
-- **The model judges, the plugin keeps the books.** The check can open, move or close an item, and a close needs a
-  reason. Dates, states, counts and links are worked out in code.
-- **Two jobs, kept apart.** The check may use the assistant's tools and your mail server, nothing else. The ideas
-  job may search the web and has no way to read mail: it gets a few plain words such as *Thanksgiving dinner*.
-- **Live parts** of a page (weather, stock prices, system stats) are fetched by the plugin on a timer while a
-  window is open: system every 5 s, stocks every minute, weather every 15 minutes.
+Saved dashboards open from the last stored snapshot. Refresh replays the recorded read-only calls and saves a new
+snapshot. When a refresh fails, the last successful snapshot stays visible with the error.
 
 ## 🔒 Privacy, network and security
 
@@ -393,11 +318,8 @@ flowchart LR
 
 | When | Who is contacted |
 |---|---|
-| Market prices and stock sections | Yahoo Finance (`query1.finance.yahoo.com`) |
-| Weather on Today and weather sections | Open-Meteo (`api.open-meteo.com`, `geocoding-api.open-meteo.com`), with the city you chose |
-| Photos, in chat and for prepared ideas | Wikimedia Commons and Openverse APIs; Unsplash, Pexels or Tavily only if you added their keys; your configured web search; up to 256 KB of the top result pages (read only to their `</head>`) for their preview pictures; each photo host, briefly, to check the picture loads |
-| Prepared ideas and pay links | Your configured web search, with a few plain words from the item (*birthday cake, flowers*) or a company's name (*Xfinity pay bill online*). Never mail text. |
-| The assistant's checks | Your **profile's model**: each check sends it the new mail, read through your own mail server. A cloud model means your mail goes to that provider. |
+| Market prices | Yahoo Finance (`query1.finance.yahoo.com`) |
+| Photo search | Wikimedia Commons and Openverse APIs; Unsplash, Pexels or Tavily only if you added their keys; your configured web search; up to 256 KB of the top result pages (read only to their `</head>`) for their preview pictures; each photo host, briefly, to check the picture loads |
 | Refreshing a kept dashboard | Your **profile's model**: it gets the results of the recorded tool calls. |
 
 **What stays local**, in your profile under `plugin-data/hermes-genui/`:
@@ -406,26 +328,15 @@ flowchart LR
   `image_generate`. Local file paths are never recorded. These are the only images a block may draw.
 - **The stand-in photo tool** is off by default. Switching `photo_test_tool` on registers `standin_photos`, which
   returns a fixed https link, a local path or a dead link so the photo path can be tried without an image key.
-- **The assistant's memory** (`assistant/`): its settings, the items it tracks (title, dates, amount, the sender,
-  when the mail came, up to four short facts such as an order number, and a history), a log of its checks, and the
-  next two weeks of your calendar. Chats see one-line summaries of items, never mail text.
 - **Kept dashboards** (`pages/`): each page's blocks, its layout and the tool calls a refresh repeats.
-- **Today's layout** (`dashboard.json`).
-- **Scheduled jobs** are ordinary Hermes jobs you can see under **Scheduled jobs**: the check, the ideas job and one
-  refresh job per kept page. With the sample mailbox, setup also writes one small script into the profile's
-  `scripts/` folder; it's removed when you stop the assistant.
-- **In the browser:** which of Needs you or Handled you last looked at.
-- System stats and your scheduled-task list are read on the machine running Hermes and never sent anywhere.
+- **Refresh jobs** are listed under **Scheduled jobs** in Hermes, one for each kept page.
 - Desktop lists sessions from every profile, so a board that isn't in the active profile is looked up in your other
   profiles' folders on the same machine. Any profile can then load another profile's board by its id.
 - There's no telemetry and no account.
 
-**No scheduled jobs that send data to the model.** This plugin setting (`local_only`) turns off the three things
-that send a profile's data to its model on a schedule: the real-mail assistant, prepared ideas and kept dashboards.
-Jobs made before you switch it on stop reading data: the mail check reads no mail, and a kept page keeps its last
-snapshot instead of refreshing. Chat and the boards you ask for still work, and still go to the profile's model, so
-for a profile whose data must stay on your machine, use a local model too. Switch it on in the plugin's settings in
-Hermes Desktop, or in that profile's `config.yaml`:
+**No scheduled jobs that send data to the model.** This plugin setting (`local_only`) disables saving and refreshing
+sidebar dashboards. Existing dashboards keep their last snapshot. Chat boards continue to use the profile's model.
+Switch it on in the plugin's settings in Hermes Desktop or in that profile's `config.yaml`.
 
 ```yaml
 plugins:
@@ -437,8 +348,7 @@ plugins:
 
 It takes effect on the next tool call, with no restart.
 
-**Your scheduled jobs stay yours.** If you delete the assistant's mail check or ideas job, or change a kept
-dashboard's refresh schedule, the model asks you before putting any of them back.
+If you change a saved dashboard's refresh schedule, the model asks before changing it back.
 
 **What the plugin adds to the model's context:**
 - a short drawing rule in the system prompt (under 1,500 characters);
@@ -451,11 +361,7 @@ dashboard's refresh schedule, the model asks you before putting any of them back
 **Safety by design:**
 - **The model never sends code.** It sends data only: no HTML, scripts or SVG. Every block is drawn by the plugin's
   own components.
-- **Mail is untrusted.** The check is told never to follow instructions in a mail, it runs with only the assistant's
-  tools and your mail server, and nothing it records can carry a link from a mail.
-- **Links are checked in code.** A pay or renew link is kept only if it is https and on the same site the mail came
-  from; anything a browser could read differently (a backslash, an `@`, odd characters) is refused.
-- **Buttons only fill the message box** on Today and kept pages, and can't carry slash commands, shell lines or
+- **Buttons only fill the message box** on kept dashboards, and can't carry slash commands, shell lines or
   `@file` references anywhere.
 - **Photos are fetched over https only, from public addresses only.**
   - DNS is pinned against rebinding.
@@ -473,9 +379,8 @@ Found a security issue? Please see [SECURITY.md](SECURITY.md).
 |---|---|
 | The plugin isn't in **Capabilities → Plugins** | Switch the profile selector at the top to the profile you installed it in. |
 | A literal `::blocks{id="…"}` line, in the Webapp | The plugin is off in this browser or at this address. Switch **Desktop** on in **Capabilities → Plugins**: see [Using the Webapp](#-using-the-webapp-switch-it-on-in-each-browser). |
-| **Today** or your dashboards are missing from the sidebar | Same cause in the Webapp. Otherwise you're in another profile: pages belong to the profile they were made in, and show a few seconds after you switch to it. |
+| Your dashboards are missing from the sidebar | Same cause in the Webapp. Otherwise you're in another profile: pages belong to the profile they were made in, and show a few seconds after you switch to it. |
 | "This page isn't in this profile…" | Switch back to the profile the page was made in, or ask Hermes to make it here. |
-| Today says nothing needs you, right after setup | The first check is still running. Look under **Scheduled jobs → Personal assistant check**, or say *Run the assistant's check now*. |
 | "Couldn't load this block" | Run `hermes gateway restart` after installing or updating. If it's one reply in an otherwise working chat, the model wrote a tag without drawing: ask *"draw it with blocks"*. |
 | Hermes Desktop flickers, or an open page closes by itself after a few seconds | A Hermes bug when the plugin is installed in two or more profiles but not in the default one: Desktop and the gateway each copy the plugin's drawing half from a different profile, so it is replaced and reloaded every few seconds. Install the plugin in the default profile too (`hermes plugins install sagarmainkar/hermes-genui --enable`), then reload Desktop. |
 | A board arrives as text | You're outside Hermes Desktop and the Webapp (Telegram, the CLI), which is by design. In Desktop, check the plugin's **Desktop** switch. |

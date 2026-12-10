@@ -1,18 +1,17 @@
 """board_page: dashboards kept in the sidebar. A dashboard is drawn in the chat first, designed freely; "Keep in
-sidebar" turns that exact design into a page, and its refresh job redraws the same design with fresh data. Today's
-work sections are a page too (slug "today", kind "today"). The page shows its latest snapshot.
+sidebar" turns that exact design into a page, and its refresh job redraws the same design with fresh data. The page
+shows its latest snapshot.
 """
 
 import json
 from datetime import datetime
 from pathlib import Path
 
-from ..core import store
+from ..core import page_config, store
 from ..core.check import check_blocks
 from ..core.pages import calls as recorded
 from ..core.pages import store as pages
 from ..core.pages import templates
-from . import assistant
 from .show_blocks import too_big, unknown_photos
 
 TOOLSET = "hermes_genui"
@@ -113,9 +112,9 @@ def _has_include(node: object) -> bool:
     return False
 
 
-def check_page(blocks: list, kind: str, root: Path) -> list[str]:
+def check_page(blocks: list, root: Path) -> list[str]:
     """What's wrong with a page's blocks: the checks a chat board gets (blocks, size, photos only from tools), no
-    `include` (a page can't follow it), and for Today's work, the blocks as Today draws them (inside one section)."""
+    `include` (a page can't follow it)."""
     problems = check_blocks(blocks)
     if problems:
         return problems
@@ -124,11 +123,7 @@ def check_page(blocks: list, kind: str, root: Path) -> list[str]:
     refusal = too_big(blocks)
     if refusal:
         return [refusal.replace("Not drawn: ", "")]
-    problems = unknown_photos(blocks, store.known_photo_urls(root))
-    if not problems and kind == "today":
-        problems = [f"Today draws its work inside one section, so no section or tabs blocks: {p}"
-                    for p in check_blocks([{"type": "section", "title": "Work", "children": blocks}])]
-    return problems
+    return unknown_photos(blocks, store.known_photo_urls(root))
 
 
 def without_keep_button(blocks: list) -> list:
@@ -148,24 +143,22 @@ def without_keep_button(blocks: list) -> list:
 def _briefs(home: Path) -> str:
     lines = [f"{key}: {b['name']}. {b['about']} Covers: {'; '.join(b['cover'])}. Best for: {b['best_for']}."
              for key, b in templates.load_all().items()]
-    servers = assistant.mcp_servers(home)
+    servers = page_config.mcp_servers(home)
     return "\n".join(lines) + f"\nMCP servers: {', '.join(servers) if servers else 'none enabled'}"
 
 
 def _keep(params: dict, home: Path, root: Path, now: datetime) -> str:
-    if assistant.local_only():
-        return _not_saved(assistant.LOCAL_ONLY_NOTE + " on every refresh, so pages aren't kept here")
+    if page_config.local_only():
+        return _not_saved(page_config.LOCAL_ONLY_NOTE + " on every refresh, so pages aren't kept here")
     title = str(params.get("title") or "").strip()
     kind = params.get("kind") or "dashboard"
-    slug = pages.TODAY if kind == "today" else pages.slug_for(title)
+    slug = pages.slug_for(title)
     problems = []
     if not title or len(title) > 60:
         problems.append("title: 1-60 characters")
-    if kind not in ("dashboard", "today"):
-        problems.append("kind: dashboard or today")
-    if kind == "dashboard" and slug == pages.TODAY:
-        problems.append('"Today" is taken by the Today page; pick another title')
-    known = assistant.mcp_servers(home)
+    if kind != "dashboard":
+        problems.append("kind: dashboard")
+    known = page_config.mcp_servers(home)
     servers = params.get("servers")
     if not (isinstance(servers, list) and servers and all(isinstance(s, str) for s in servers)):
         problems.append("servers: the MCP servers the dashboard's data came from")
@@ -186,24 +179,23 @@ def _keep(params: dict, home: Path, root: Path, now: datetime) -> str:
             problems.append("blocks: a list of blocks")
         else:
             blocks = without_keep_button(blocks)
-            problems += check_page(blocks, kind, root) if blocks else ["blocks: nothing left to keep"]
+            problems += check_page(blocks, root) if blocks else ["blocks: nothing left to keep"]
     calls = params.get("calls")
     if calls is not None:
         read_only = _read_only_tools(home)
         problems += recorded.check_calls(calls, servers, read_only=lambda tool: tool in read_only)
     old = pages.load(slug, root)
-    if old and old.get("title") != title and kind == "dashboard":
+    if old and old.get("title") != title:
         problems.append(f'a page "{old.get("title")}" already uses the id "{slug}"; pick another title')
     if problems:
         return _not_saved(problems)
-    page = {"slug": slug, "title": title, "kind": kind, "servers": servers,
+    page = {"slug": slug, "title": title, "kind": "dashboard", "servers": servers,
             "notes": str(params.get("notes") or "")[:NOTES_MAX], "job_id": (old or {}).get("job_id"),
             "snapshot": {"at": now.isoformat(), "blocks": blocks}, "previous": (old or {}).get("snapshot"),
             "design": outline(blocks), "calls": calls if calls is not None else (old or {}).get("calls") or [],
             "refresh": {"requested_at": None, "error": None}}
     pages.save(page, root)
-    where = "on the Today page" if kind == "today" else "in the sidebar"
-    out = f'Kept "{title}" {where} (slug "{slug}").'
+    out = f'Kept "{title}" in the sidebar (slug "{slug}").'
     if page["job_id"] and old and old.get("servers") != servers:
         update = {"action": "update", "job_id": page["job_id"], "enabled_toolsets": [TOOLSET, *servers]}
         out += ("\nIts servers changed: update its refresh job with cronjob_manage using exactly these arguments:\n"
@@ -230,7 +222,7 @@ def _save(params: dict, root: Path, now: datetime) -> str:
     blocks = params.get("blocks")
     if not isinstance(blocks, list) or not blocks:
         return _not_saved("blocks: the whole page, as a list of blocks")
-    problems = check_page(blocks, page.get("kind") or "dashboard", root)
+    problems = check_page(blocks, root)
     current = (page.get("snapshot") or {}).get("blocks")
     design = page.get("design") or (outline(current) if isinstance(current, list) else None)
     if not problems and design and outline(blocks) != design and not params.get("redesign"):
@@ -311,7 +303,7 @@ def _fetch(page: dict, root: Path, now: datetime, dispatch) -> str:
 
 
 def apply(params: dict, home: Path | None = None, now: datetime | None = None, dispatch=None) -> str:
-    home = home or assistant._default_home()
+    home = home or store.default_root().parents[2]
     now = now or datetime.now().astimezone()
     root = home / store.STORE_DIR
     action = params.get("action")
@@ -326,8 +318,8 @@ def apply(params: dict, home: Path | None = None, now: datetime | None = None, d
         return "\n".join(listed) or "No pages yet."
     if action == "keep":
         return _keep(params, home, root, now)
-    if action in ("save", "fetch") and assistant.local_only():
-        return (f"Not refreshed: {assistant.LOCAL_ONLY_NOTE} on every refresh. Call no other tools for this page's "
+    if action in ("save", "fetch") and page_config.local_only():
+        return (f"Not refreshed: {page_config.LOCAL_ONLY_NOTE} on every refresh. Call no other tools for this page's "
                 "data: call board_page fail with the reason \"local-only\", so the page keeps its last snapshot.")
     if action == "save":
         return _save(params, root, now)
@@ -376,7 +368,7 @@ def board_page(params: dict, **kwargs) -> str:
 BOARD_PAGE_SCHEMA = {
     "name": "board_page",
     "description": (
-        "Dashboards kept in Hermes Desktop's sidebar, and Today's work sections (kind \"today\"). A dashboard is "
+        "Dashboards kept in Hermes Desktop's sidebar. A dashboard is "
         "drawn in the chat first; \"keep\" {title, servers, notes, board_id (from its ::blocks tag) or blocks, kind} "
         "makes it a page (pass calls: the tool calls you made for it) and returns the cronjob_manage arguments for "
         "its refresh job; \"attach_job\" {slug, job_id}. The refresh job redraws it: \"show\" {slug} (the current "
@@ -387,7 +379,7 @@ BOARD_PAGE_SCHEMA = {
         "action": {"type": "string",
                    "enum": ["briefs", "list", "show", "keep", "attach_job", "fetch", "save", "fail", "remove"]},
         "slug": {"type": "string"}, "title": {"type": "string"}, "board_id": {"type": "string"},
-        "kind": {"type": "string", "enum": ["dashboard", "today"]},
+        "kind": {"type": "string", "enum": ["dashboard"]},
         "servers": {"type": "array", "items": {"type": "string"}}, "notes": {"type": "string"},
         "blocks": {"type": "array", "items": {"type": "object"}, "description": "The page's blocks (keep or save)."},
         "redesign": {"type": "boolean", "description": "save: the user asked for a new design (tabs may change)."},

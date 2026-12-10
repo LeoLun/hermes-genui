@@ -7,7 +7,7 @@ of the second block. Each type's own checker is in blocks/<type>.py, listed in b
 
 import json
 
-from ..blocks import PAGE_TYPES, TYPES
+from ..blocks import TYPES
 from ..blocks.atoms import IMAGE_URL_FIELDS
 from ..blocks.calculator import FORMULA_HELPERS
 from ..blocks.chart import CHART_KINDS, chart_kind
@@ -20,7 +20,6 @@ __all__ = ["CHECKERS", "CONTAINERS", "FORMULA_HELPERS", "ID_PATTERN", "IMAGE_URL
 
 # The checkers that look at one block on its own (every type but the layout ones, which hold other blocks).
 CHECKERS = {kind: check for kind, (check, _) in TYPES.items() if kind not in LAYOUT_TYPES}
-PAGE_CHECKERS = {**CHECKERS, **{kind: check for kind, (check, _) in PAGE_TYPES.items()}}
 
 
 # A board is drawn on one screen and stored for good, so it stays small: at most 40 blocks at the top level, and
@@ -29,7 +28,7 @@ MAX_BLOCKS = 40
 MAX_NESTING = 8
 
 
-def check_blocks(blocks: list, page: bool = False) -> list[str]:
+def check_blocks(blocks: list) -> list[str]:
     """All problems in a list of blocks; an empty list means every block can be drawn. Too many blocks or nesting too
     deep is reported on its own, before anything else is looked at (the walk below is recursive).
 
@@ -37,7 +36,6 @@ def check_blocks(blocks: list, page: bool = False) -> list[str]:
     check_blocks([{"type": "sundial"}]) → ['0: unknown type "sundial"']
     check_blocks([text] * 41) → ["blocks: too many blocks (max 40)"]
     check_blocks([9 rows, each inside the last]) → ["0.children.0.(…).children.0: nested too deep (max 8)"]
-    page=True also accepts the Today page's own blocks (blocks.PAGE_TYPES), which a reply can't use.
     """
     if len(blocks) > MAX_BLOCKS:
         return [f"blocks: too many blocks (max {MAX_BLOCKS})"]
@@ -46,11 +44,11 @@ def check_blocks(blocks: list, page: bool = False) -> list[str]:
         return [deep]
     problems: list[str] = []
     for i, block in enumerate(blocks):
-        problems += _check_one(block, str(i), inside_section=False, top=True, page=page)
+        problems += _check_one(block, str(i), inside_section=False, top=True)
     return problems
 
 
-def _check_one(block: object, path: str, inside_section: bool, top: bool = False, page: bool = False) -> list[str]:
+def _check_one(block: object, path: str, inside_section: bool, top: bool = False) -> list[str]:
     """One block's problems. `top` is True only for the reply's own list, the one place tabs may sit.
 
     {"type": "tabs", ...} inside a section at "0.children.0" → ["0.children.0: tabs go at the top level only"]
@@ -63,11 +61,11 @@ def _check_one(block: object, path: str, inside_section: bool, top: bool = False
     if kind in LAYOUT_TYPES:
         check, _ = TYPES[kind]
         def child(b: object, p: str, inside_section: bool, top: bool = False) -> list[str]:
-            return _check_one(b, p, inside_section, top, page)
+            return _check_one(b, p, inside_section, top)
         return check(block, path, inside_section, child)
     if kind is None:
         return [f"{path}: {_no_type(block)}"]
-    checker = (PAGE_CHECKERS if page else CHECKERS).get(kind)
+    checker = CHECKERS.get(kind)
     if checker is None and kind in CHART_KINDS:  # "bar" is also a block of its own, so only types with no checker
         return [f'{path}: "{kind}" is a chart kind: write {{"type": "chart", "kind": "{kind}", ...}}']
     if checker is None:

@@ -1,9 +1,10 @@
 // A waterfall (a bridge): one column per point, each step from the balance it starts at to the one it ends at, each
 // total pinned from zero. A thin line carries the balance across to the next column. Steps take the gain or loss tone
 // and their sign is written on them too, so the colour repeats the text rather than carrying it alone.
+import { FieldDots, traceDots } from "./DotField";
+import { ColumnDots } from "./ColumnMarks";
 import { useMemo, useRef, useState, type PointerEvent } from "react";
-import { fmt, partColour, type ChartSpec, type WaterfallBar } from "./chartData";
-import { barPath } from "./geometry";
+import { fmt, WATERFALL_COLOURS, waterfallColour, type ChartSpec, type WaterfallBar } from "./chartData";
 import { TICK_GAP, waterfallLayout, waterfallTip, waterfallValue, type WaterfallLayout } from "./layout";
 import { useWidth } from "./useWidth";
 import { pickKeys } from "./pick";
@@ -59,15 +60,18 @@ export function WaterfallChart({ spec }: { spec: ChartSpec }) {
               const prev = i ? layout.bars[i - 1] : null;
               if (!b || !prev) return null;
               const y = layout.yAt(prev.to);
-              return <line key={i} x1={layout.xAt(i - 1) + layout.bar / 2} x2={layout.xAt(i) - layout.bar / 2}
-                y1={y} y2={y} className="hb-waterfall-link" />;
+              const start = layout.xAt(i - 1) + layout.bar / 2;
+              const end = layout.xAt(i) - layout.bar / 2;
+              if (end <= start) return null;
+              return <FieldDots key={i} dots={traceDots([[start, y], [end, y]], start, y)}
+                colour={WATERFALL_COLOURS.Balance} opacity={0.4} className="hb-waterfall-link" />;
             })}
           </g>
           {layout.bars.map((b, i) => (b === null ? null : (
-            <path key={i} d={barPath(layout.xAt(i) - layout.bar / 2, layout.bar, layout.yAt(b.from), layout.yAt(b.to))}
-              fill={colourOf(b)} opacity={hover === null || hover === i ? 1 : 0.55} className="hb-chart-bar">
+            <ColumnDots key={i} x={layout.xAt(i)} from={layout.yAt(Math.min(b.from, b.to))} to={layout.yAt(Math.max(b.from, b.to))} width={layout.bar}
+              colour={waterfallColour(b)} opacity={hover === null || hover === i ? 1 : 0.32}>
               <title>{barText(b, String(spec.x[i]), unit)}</title>
-            </path>
+            </ColumnDots>
           )))}
           {layout.valueLabels && layout.bars.map((b, i) => (b === null ? null : (
             <text key={i} x={layout.xAt(i)} y={b.to >= b.from ? layout.yAt(b.to) - 6 : layout.yAt(b.to) + 14}
@@ -81,15 +85,14 @@ export function WaterfallChart({ spec }: { spec: ChartSpec }) {
         </svg>
         <ChartTip tip={tip} />
       </div>
+      <div className="hb-legend">
+        {Object.entries(WATERFALL_COLOURS).map(([name, colour]) => (
+          <span key={name} className="hb-legend-item"><i className="hb-legend-dot" style={{ background: colour }} />{name}</span>
+        ))}
+      </div>
       {spec.source && <div className="hb-chart-source">{spec.source}</div>}
     </figure>
   );
-}
-
-/** A total keeps the chart's first colour; a step takes the gain tone when it rises and the loss tone when it falls. */
-function colourOf(bar: WaterfallBar): string {
-  if (bar.total) return partColour(0);
-  return bar.to >= bar.from ? "var(--hb-good)" : "var(--hb-warn)";
 }
 
 /**

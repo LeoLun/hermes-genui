@@ -1,19 +1,20 @@
-// A line chart's marks: one line per series without a fill, a dot and a label at each line's end (the last value for
-// one series, each name for several), and for tone "change" a line that is green above its start and orange below.
+// A line chart's marks, end labels, and the starting value guide for a change line.
 // A gap (null) ends the line there: the next known point starts a new stroke, and a single observation between gaps
 // gets a dot of its own, so the line is never drawn across a stretch the model didn't measure.
-import { fmt, partColour, type ChartSpec } from "./chartData";
-import { linePath, lineRuns, textWidth, type Point } from "./geometry";
-import { isChangeLine, seriesEnds, startLabelY, TICK_GAP, valueColour, type XYLayout } from "./layout";
+import { fmt, seriesColour, type ChartSpec } from "./chartData";
+import { FIELD_PITCH, LineDots } from "./DotField";
+import { lineRuns, textWidth, type Point } from "./geometry";
+import { isChangeLine, seriesEnds, startLabelY, TICK_GAP, type XYLayout } from "./layout";
 
-type Props = { spec: ChartSpec; layout: XYLayout; gid: string; hover: number | null };
+type Props = { spec: ChartSpec; layout: XYLayout; gid: string; hover: number | null; focused: number | null };
 
-export function LineMarks({ spec, layout, gid, hover }: Props) {
+export function LineMarks({ spec, layout, gid, hover, focused }: Props) {
   const { xAt, yAt, left, right, top, base } = layout;
   const one = spec.series.length === 1;
   const start = isChangeLine(spec) ? seriesEnds(spec.series[0].data).first : null;
   const zero = yAt(0);
   const showZero = !one && zero > top && zero < base;  // several lines on both sides of zero (% change from a start)
+  const emphasis = (k: number) => focused === null || k === focused ? 1 : 0.13;
 
   return (
     <g>
@@ -25,36 +26,23 @@ export function LineMarks({ spec, layout, gid, hover }: Props) {
       {spec.series.map((s, k) => {
         const runs = lineRuns(slotsOf(s.data, layout));
         if (!runs.length) return null;
-        const stroke = start !== null ? `url(#change-${gid})` : partColour(k);
-        const end = seriesEnds(s.data).last;
+        const colour = start !== null ? `url(#change-${gid})` : seriesColour(spec, k);
         return (
-          <g key={k}>
-            {runs.filter((r) => r.pts.length > 1).map((r, j) => (
-              <path key={j} d={linePath(r.pts, spec.stepped)} fill="none" stroke={stroke}
-                strokeWidth={one ? 2.25 : 1.75} strokeLinejoin="round" strokeLinecap="round"
-                pathLength={1} strokeDasharray="1" strokeDashoffset="1" className="hb-chart-line hb-chart-draw" />
-            ))}
-            {runs.filter((r) => r.pts.length === 1 && r.from !== end).map((r, j) => (
-              <circle key={j} cx={r.pts[0][0]} cy={r.pts[0][1]} r="2.5" fill={stroke} className="hb-chart-dot" />
+          <g key={k} opacity={emphasis(k)}>
+            {runs.map(({ from, pts }) => (
+              <LineDots key={from} points={pts} colour={colour} stepped={spec.stepped}
+                pitch={FIELD_PITCH * 0.75} className="hb-chart-line"
+                active={hover !== null && hover >= from && hover < from + pts.length ? hover - from : null} />
             ))}
           </g>
         );
       })}
       {layout.ends.map((e) => (
-        <g key={e.series}>
-          <circle cx={xAt(e.at)} cy={e.dotY} r="3.5" fill={e.dot} className="hb-chart-dot" />
+        <g key={e.series} opacity={emphasis(e.series)}>
           <text x={xAt(e.at) + 8} y={e.y + 4} className="hb-chart-end" style={{ fill: e.ink }}>{e.text}</text>
         </g>
       ))}
-      {hover !== null && (
-        <g>
-          <Crosshair layout={layout} at={hover} />
-          {spec.series.map((s, k) => {
-            const v = s.data[hover] ?? null;
-            return v === null ? null : <circle key={k} cx={xAt(hover)} cy={yAt(v)} r="4" fill={valueColour(spec, k, v)} className="hb-chart-dot" />;
-          })}
-        </g>
-      )}
+      {hover !== null && <Crosshair layout={layout} at={hover} />}
     </g>
   );
 }
@@ -87,7 +75,7 @@ function slotsOf(data: (number | null)[], { xAt, yAt }: XYLayout): (Point | null
 /** A change line's start: the gradient that turns its stroke orange below the first value, and a dashed line there
  *  labelled "Start 23,440" on the side the line leaves free (startLabelY), with a halo of the page's colour. The
  *  gradient is measured in the drawing's own units with a hard stop, so a flat line still gets a colour. */
-function StartMark({ spec, layout, gid, start }: Omit<Props, "hover"> & { start: number }) {
+function StartMark({ spec, layout, gid, start }: Pick<Props, "spec" | "layout" | "gid"> & { start: number }) {
   const { left, right, top, base, yAt } = layout;
   const y = yAt(start);
   const at = Math.min(1, Math.max(0, (y - top) / (base - top || 1)));
@@ -107,8 +95,8 @@ function StartMark({ spec, layout, gid, start }: Omit<Props, "hover"> & { start:
   );
 }
 
-/** The thin upright line through the picked x label. */
+/** The thin upright line through the picked x label: a guide, so muted and light rather than an axis. */
 export function Crosshair({ layout, at }: { layout: XYLayout; at: number }) {
   const x = layout.xAt(at);
-  return <line x1={x} x2={x} y1={layout.top} y2={layout.base} className="hb-chart-rule-strong" />;
+  return <line x1={x} x2={x} y1={layout.top} y2={layout.base} className="hb-chart-guide" />;
 }

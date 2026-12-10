@@ -46,7 +46,7 @@ export default {
         ),
       },
     });
-    // The plugin's pages: Today, an assembled dashboard, and each kept dashboard.
+    // Register saved dashboards in the sidebar.
     // A tap on a page opens a chat first: a page has no message box.
     // The promise goes to the page, so a block's send can answer with what the fill acknowledged.
     const open = (text: string) => openAndFill(text, host ?? {});

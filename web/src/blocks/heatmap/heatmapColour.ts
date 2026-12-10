@@ -1,11 +1,6 @@
-// The colour of one heatmap cell. Diverging: losses shade towards the warn colour and gains towards the good colour,
-// the deeper the bigger; sequential: the accent colour, light to dark. Each is mixed with transparent so it sits on the
-// card in light and dark mode alike, and stops at 70% so the cell's number (in the ink colour) stays readable.
+// The intensity of a heatmap cell's dots, based on its position in the sequential or diverging scale.
 
 export type HeatRange = { low: number; high: number };
-
-const FAINT = 10;  // % of the colour for the smallest value, so even a zero cell reads as part of the grid
-const DEEP = 70;   // % for the biggest
 
 /** The lowest and highest numbers in the grid (nulls skipped): [[4, -1], [null, 7]] → {low: -1, high: 7}; all null → {low: 0, high: 0}. */
 export function rangeOf(values: (number | null)[][]): HeatRange {
@@ -22,32 +17,14 @@ export function rangeOf(values: (number | null)[][]): HeatRange {
   return { low, high };
 }
 
-/**
- * A cell's background as CSS. Diverging shades by size against the biggest number either side of zero, so -5 next to
- * +10 is half as deep: the shades stay comparable. Worked examples (range low -10, high 10):
- *   null, any scale  → "var(--hb-well)" (no number: the plain well)
- *   -10, diverging   → --hb-warn at 70% (the biggest loss, deepest)
- *   10, diverging    → --hb-good at 70% (the biggest gain, deepest)
- *   5, diverging     → --hb-good at 40% (half as big as the biggest)
- *   0, diverging     → --hb-good at 10% (faint)
- *   -10, sequential  → --hb-accent at 10% (the lowest value, faintest)
- *   10, sequential   → --hb-accent at 70%
- */
-export function cellColour(value: number | null, range: HeatRange, scale: "diverging" | "sequential"): string {
-  if (value === null) return "var(--hb-well)";
-  let colour: string;
-  let share: number;  // 0 (faint) to 1 (deep)
-  if (scale === "diverging") {
-    const biggest = Math.max(Math.abs(range.low), Math.abs(range.high));
-    colour = value < 0 ? "--hb-warn" : "--hb-good";
-    share = biggest === 0 ? 0 : Math.abs(value) / biggest;
-  } else {
-    const span = range.high - range.low;
-    colour = "--hb-accent";
-    share = span === 0 ? 1 : (value - range.low) / span;
-  }
-  const percent = Math.round(FAINT + (DEEP - FAINT) * share);
-  return `color-mix(in srgb, var(${colour}) ${percent}%, transparent)`;
+/** A fixed dot tile changes both shade and dot radius with the cell's value. */
+export function cellAppearance(value: number, { low, high }: HeatRange, scale: "diverging" | "sequential") {
+  const bound = Math.max(Math.abs(low), Math.abs(high));
+  const share = scale === "diverging" ? (bound === 0 ? 0 : Math.abs(value) / bound)
+    : high === low ? 1 : (value - low) / (high - low);
+  const colour = scale === "diverging" ? (value < 0 ? "--hb-warn" : "--hb-good") : "--hb-accent";
+  return { depth: 0.45 + 0.55 * share,
+    colour: `color-mix(in srgb, var(${colour}) ${Math.round(share * 100)}%, var(--hb-heat-low))` };
 }
 
 /** A cell's number as text: 4.125 → "4.1"; 7 → "7"; with unit "%" → "4.1%"; with unit "h" → "4.1 h"; null → "–". */

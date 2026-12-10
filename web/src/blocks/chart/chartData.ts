@@ -307,6 +307,27 @@ export function partColour(k: number): string {
   return `var(--hb-chart-${(k % 8) + 1})`;
 }
 
+export function seriesColour(spec: ChartSpec, index: number): string {
+  if (spec.type === "range") return partColour(3);
+  if (spec.type === "scatter") return partColour(index === 0 ? 0 : 3);
+  if (spec.type === "combo" && index === 1) return partColour(1);
+  if ((spec.type === "bar" || spec.type === "stacked") && spec.series.length > 1) {
+    return ["var(--hb-chart-neutral)", partColour(0), partColour(2), partColour(3), partColour(4), partColour(5)][index];
+  }
+  return partColour(index);
+}
+
+export const WATERFALL_COLOURS = {
+  Balance: "var(--hb-chart-neutral)",
+  Increase: partColour(4),
+  Decrease: "var(--hb-bad)",
+};
+
+export function waterfallColour(bar: WaterfallBar): string {
+  if (bar.total) return WATERFALL_COLOURS.Balance;
+  return bar.to >= bar.from ? WATERFALL_COLOURS.Increase : WATERFALL_COLOURS.Decrease;
+}
+
 /** A share of a whole as a percentage for a legend: one decimal under 10% (none when it's .0), whole numbers above.
  *  0.0625 -> "6.3%"; 0.09 -> "9%"; 0.4 -> "40%"; 0.004 -> "0.4%". */
 export function sharePct(share: number): string {

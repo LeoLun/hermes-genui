@@ -244,7 +244,8 @@ describe("text alignment", () => {
       expect([kind, asked.querySelector("[data-text-align]")]).toEqual([kind, null]);
       expect(asked.querySelector(".hb-ta-center, .hb-ta-right")).toBeNull();
       const plain = draw(example(kind));
-      expect([kind, asked.innerHTML]).toEqual([kind, plain.innerHTML]);
+      const markup = (root: HTMLElement) => root.innerHTML.replace(/hb-dots-[\w]+-(\d+)/g, "hb-dots-chart-$1");
+      expect([kind, markup(asked)]).toEqual([kind, markup(plain)]);
     }
   });
 

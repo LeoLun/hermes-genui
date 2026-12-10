@@ -2,8 +2,9 @@
 // drawing carries round values along the bottom as well as up the side, and the title names the two axes ("Price
 // against mileage"). Points are read left to right, then top to bottom, which is the order the arrow keys walk.
 import { useMemo, useRef, useState, type PointerEvent } from "react";
-import { axisNames, chartScales, fmt, partColour, type ChartSpec } from "./chartData";
+import { axisNames, chartScales, fmt, seriesColour, type ChartSpec } from "./chartData";
 import { scatterLayout, scatterTip, TICK_GAP, type Dot, type ScatterLayout } from "./layout";
+import { FIELD_RADIUS, gridCoordinate } from "./DotField";
 import { useWidth } from "./useWidth";
 import { pickKeys } from "./pick";
 import { ChartTip } from "./ChartTip";
@@ -31,7 +32,7 @@ export function ScatterChart({ spec }: { spec: ChartSpec }) {
     let best = -1;
     let near = PICK_RADIUS;
     layout.dots.forEach((dot, i) => {
-      const away = Math.hypot(dot.cx - x, dot.cy - y);
+      const away = Math.hypot(gridCoordinate(dot.cx, layout.left) - x, gridCoordinate(dot.cy, layout.base) - y);
       if (away <= near) [best, near] = [i, away];
     });
     setHover(best < 0 ? null : best);
@@ -49,15 +50,16 @@ export function ScatterChart({ spec }: { spec: ChartSpec }) {
           onPointerLeave={() => setHover(null)}>
           <Axis spec={spec} layout={layout} />
           {layout.dots.map((dot, i) => (
-            <circle key={`${dot.series}-${i}`} cx={dot.cx} cy={dot.cy} r="4" fill={partColour(dot.series)}
-              opacity={hover === null || hover === i ? 1 : 0.55} className="hb-chart-dot">
+            <circle key={`${dot.series}-${i}`} cx={gridCoordinate(dot.cx, layout.left)} cy={gridCoordinate(dot.cy, layout.base)}
+              r={hover === i ? FIELD_RADIUS * 1.5 : FIELD_RADIUS} fill={seriesColour(spec, dot.series)}
+              opacity={hover === null || hover === i ? 1 : 0.32} className="hb-chart-dot hb-scatter-dot">
               <title>{dotText(spec, dot)}</title>
             </circle>
           ))}
         </svg>
         <ChartTip tip={tip} />
       </div>
-      {spec.series.length > 1 && <ChartLegend series={spec.series} />}
+      {spec.series.length > 1 && <ChartLegend spec={spec} />}
       {spec.source && <div className="hb-chart-source">{spec.source}</div>}
     </figure>
   );
@@ -77,8 +79,10 @@ function Axis({ spec, layout }: { spec: ChartSpec; layout: ScatterLayout }) {
         </g>
       ))}
       <line x1={layout.left} x2={layout.right} y1={layout.base} y2={layout.base} className="hb-chart-rule" />
+      {spec.yLabel && <text x={layout.left} y={10} className="hb-chart-axis">{spec.yLabel}</text>}
+      {spec.xLabel && <text x={layout.left} y={layout.H - 2} className="hb-chart-axis">{spec.xLabel}</text>}
       {layout.xTicks.map((t) => (
-        <text key={t} x={layout.xAt(t)} y={layout.H - 8} textAnchor="middle" className="hb-chart-axis">{fmt(t)}</text>
+        <text key={t} x={layout.xAt(t)} y={layout.H - (spec.xLabel ? 15 : 8)} textAnchor="middle" className="hb-chart-axis">{fmt(t)}</text>
       ))}
     </g>
   );

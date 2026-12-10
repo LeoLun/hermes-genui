@@ -1,7 +1,7 @@
 """Page records, one JSON file per page in the profile's plugin store: <store>/../pages/<slug>.json.
 
-A page: {"slug", "title", "kind": "dashboard" | "today", "template", "servers", "notes", "layout": [slot],
-"job_id", "snapshot": {"at", "slots": {slot id: [blocks]}} | None, "previous": snapshot | None,
+A page: {"slug", "title", "kind": "dashboard", "servers", "notes", "design", "calls",
+"job_id", "snapshot": {"at", "blocks": [block]} | None, "previous": snapshot | None,
 "refresh": {"requested_at", "error"}}.
 """
 
@@ -10,7 +10,6 @@ import re
 from pathlib import Path
 
 SLUG = re.compile(r"^[a-z0-9-]{1,40}$")
-TODAY = "today"  # the slug of Today's work sections; no dashboard may take it
 
 
 def slug_for(title: str) -> str:
@@ -35,7 +34,9 @@ def load(slug: str, root: Path) -> dict | None:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return data if isinstance(data, dict) and data.get("slug") == slug else None
+    if isinstance(data, dict) and data.get("slug") == slug and data.get("kind", "dashboard") == "dashboard":
+        return data
+    return None
 
 
 def save(page: dict, root: Path) -> None:

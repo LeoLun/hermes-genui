@@ -1,12 +1,14 @@
 // Designed dashboards in the sidebar: each saved page gets a row and a page of its own (/genui-board/<slug>), added
 // when GET /pages lists it and taken away when it goes. The page itself is a DashboardView of /pages/<slug>.
+import type { ReactNode } from "react";
+
 export type PageEntry = { slug: string; title: string; kind: string };
 export const BOARD_PATH = "/genui-board";
 
-type Register = (c: { id: string; area: string; title?: string; data?: unknown; render?: () => unknown }) => () => void;
+type Register = (c: { id: string; area: string; title?: string; data?: unknown; render?: () => ReactNode }) => () => void;
 
 /** Keeps one route and one sidebar row per listed dashboard; `view(slug)` draws a page. Returns `sync(list)`. */
-export function pageRoutes(register: Register, view: (slug: string) => unknown) {
+export function pageRoutes(register: Register, view: (slug: string) => ReactNode) {
   const shown = new Map<string, { title: string; off: Array<() => void> }>();
   return (list: PageEntry[]) => {
     const wanted = new Map(list.filter((p) => p.kind === "dashboard" && /^[a-z0-9-]{1,40}$/.test(p.slug))

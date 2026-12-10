@@ -12,7 +12,7 @@ board_page = importlib.import_module("hermes_genui.tools.board_page")
 pages = importlib.import_module("hermes_genui.core.pages.store")
 blocks_store = importlib.import_module("hermes_genui.core.store")
 tools = importlib.import_module("hermes_genui.tools")
-assistant = importlib.import_module("hermes_genui.tools.assistant")
+page_config = importlib.import_module("hermes_genui.core.page_config")
 
 NOW = datetime(2026, 11, 15, 9, 12, tzinfo=ZoneInfo("Asia/Kolkata"))
 CONFIG = "mcp_servers:\n  mockcrm:\n    command: x\n  mocksecops:\n    command: x\n  off:\n    enabled: false\n"
@@ -103,20 +103,18 @@ def test_keep_refuses_an_unknown_board(tmp_path):
 def test_keep_refuses_unknown_servers_and_a_local_only_profile(tmp_path, monkeypatch):
     assert keep(home_at(tmp_path), servers=["nope"]).startswith("Not saved")
     private = home_at(tmp_path, "client-work")
-    monkeypatch.setattr(assistant, "_CONFIG", [{"local_only": True}.get])
+    monkeypatch.setattr(page_config, "_CONFIG", [{"local_only": True}.get])
     assert keep(private).startswith("Not saved") and pages.list_pages(root(private)) == []
-    monkeypatch.setattr(assistant, "_CONFIG", [{}.get])
+    monkeypatch.setattr(page_config, "_CONFIG", [{}.get])
     named = home_at(tmp_path, "private-accounts")  # a profile's name alone never decides
     assert keep(named).startswith("Kept")
 
 
-def test_today_is_reserved_for_todays_work_sections(tmp_path):
+def test_today_is_available_as_a_normal_dashboard_title(tmp_path):
     home = home_at(tmp_path)
-    assert keep(home, title="Today").startswith("Not saved")
-    out = call({"action": "keep", "title": "Today", "kind": "today", "servers": ["mocksecops"], "blocks": [NUMS]},
-               home)
-    assert not out.startswith("Not saved"), out
-    assert pages.load("today", root(home))["kind"] == "today"
+    assert keep(home, title="Today", kind="today").startswith("Not saved")
+    assert keep(home, title="Today").startswith("Kept")
+    assert pages.load("today", root(home))["kind"] == "dashboard"
 
 
 def test_keeping_again_keeps_the_job(tmp_path):
@@ -180,15 +178,6 @@ def test_show_list_fail_and_remove(tmp_path):
     out = call({"action": "remove", "slug": "security"}, home)
     assert "abc123" in out and pages.load("security", root(home)) is None
     assert call({"action": "show", "slug": "nope"}, home).startswith("No page")
-
-
-def test_todays_work_must_draw_inside_one_section(tmp_path):
-    home = home_at(tmp_path)
-    nested = [{"type": "section", "title": "Criticals", "children": [NUMS]}]
-    out = call({"action": "keep", "title": "Today", "kind": "today", "servers": ["mocksecops"], "blocks": nested},
-               home)
-    assert out.startswith("Not saved") and "section" in out
-    assert pages.load("today", root(home)) is None
 
 
 def test_a_kept_page_gets_the_same_guards_as_a_chat_board(tmp_path):
@@ -401,7 +390,7 @@ def test_keep_says_not_to_change_the_schedule(tmp_path):
 def test_switching_local_only_on_stops_a_kept_pages_refresh(tmp_path, monkeypatch):
     home = home_at(tmp_path)
     keep(home)
-    monkeypatch.setattr(assistant, "_CONFIG", [{"local_only": True}.get])
+    monkeypatch.setattr(page_config, "_CONFIG", [{"local_only": True}.get])
     for action in ("fetch", "save"):
         out = call({"action": action, "slug": "security", "blocks": [NUMS]}, home)
         assert out.startswith("Not refreshed") and "board_page fail" in out, action

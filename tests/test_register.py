@@ -35,8 +35,7 @@ def test_registers_the_tools_and_every_shipped_recipe_as_a_skill():
     ctx = FakeContext()
     plugin.register(ctx)
     assert ctx.tools == ["show_blocks", "block_guide", "market_history", "find_photos", "save_recipe",
-                         "dashboard", "board_page", "assistant_setup", "assistant_items", "assistant_open",
-                         "assistant_inbox", "assistant_calendar", "assistant_report", "assistant_ideas"]
+                         "board_page"]
     # Each recipes/<name>/SKILL.md becomes the read-only skill "<plugin>:<name>", with its own description.
     shipped = sorted((ROOT / "recipes").glob("*/SKILL.md"))
     assert [(name, Path(path)) for name, path, _ in ctx.skills] == [(p.parent.name, p) for p in shipped]
@@ -105,9 +104,7 @@ def test_register_registers_exactly_the_tool_registry_in_order(monkeypatch):
     plugin.register(ctx)
 
     assert [t.name for t in tools.TOOLS] == [
-        "show_blocks", "market_history", "find_photos", "standin_photos", "save_recipe", "dashboard", "board_page",
-        "assistant_setup", "assistant_items", "assistant_open", "assistant_inbox", "assistant_calendar",
-        "assistant_report", "assistant_ideas"]
+        "show_blocks", "market_history", "find_photos", "standin_photos", "save_recipe", "board_page"]
     # The menu guide adds block_guide after show_blocks; the stand-in stays out until its setting is on.
     expected = [t for t in tools.tools_for("menu") if t.name != "standin_photos"]
     registered = [call[1] for call in ctx.calls if call[0] == "tool"]
@@ -134,8 +131,8 @@ def test_register_registers_exactly_the_tool_registry_in_order(monkeypatch):
 def test_register_reads_local_only_through_the_hosts_plugin_settings(monkeypatch):
     monkeypatch.setattr(save_recipe, "_skill_writer", None)
     monkeypatch.setattr(photos, "_web_search", None)
-    assistant = importlib.import_module("hermes_genui.tools.assistant")
-    monkeypatch.setattr(assistant, "_CONFIG", list(assistant._CONFIG))
+    page_config = importlib.import_module("hermes_genui.core.page_config")
+    monkeypatch.setattr(page_config, "_CONFIG", list(page_config._CONFIG))
     asked = []
 
     class SettingsContext(RecordingContext):
@@ -144,4 +141,4 @@ def test_register_reads_local_only_through_the_hosts_plugin_settings(monkeypatch
             return {"local_only": True}.get(key, default)
 
     plugin.register(SettingsContext())
-    assert assistant.local_only() is True and "local_only" in asked
+    assert page_config.local_only() is True and "local_only" in asked

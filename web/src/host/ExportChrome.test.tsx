@@ -86,9 +86,9 @@ describe("every exportable block carries its control, drawn or not", () => {
       expect(b.disabled).toBe(false);
     }
   });
-  it("the DOM-drawn horizontal bars — no <svg> anywhere — are exportable too", async () => {
+  it("the horizontal-bar layout with SVG marks has a PNG export control", async () => {
     const t = await drawnTag([HBAR]);
-    expect(t.board.querySelector("figure.hb-chart svg")).toBeNull();   // proof it is the pure-DOM kind
+    expect(t.board.querySelector(".hb-hbar-box .hb-hbar-bar svg path")).toBeTruthy();
     expect(t.buttons()).toHaveLength(1);
     expect(t.buttons()[0].getAttribute("aria-label")).toBe("Export chart “Costs” as PNG");
   });

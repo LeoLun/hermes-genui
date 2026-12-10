@@ -1,18 +1,28 @@
-// Column charts' marks: bars (each series its own colour, values printed on top when few), stacked bars, a combo's bars
-// with its lines, a histogram's touching columns and a range's low-to-high bands. Columns are rounded only at their far
-// end and stand on a baseline; while one column is picked the others fade. A gap (null) draws no bar: a tick at the
-// baseline marks the place, so a missing value isn't read as a zero.
-import type { Band, ChartSpec } from "./chartData";
-import { fmt, partColour } from "./chartData";
-import { barPath, linePath, lineRuns, type Point } from "./geometry";
+// Column marks fill their data bounds with complete dots, brightening from the base to the tip.
+import { memo, type ReactNode } from "react";
+import { barDots, FieldDots, LineDots } from "./DotField";
+import { fmt, seriesColour, type Band, type ChartSpec } from "./chartData";
+import { lineRuns, type Point } from "./geometry";
 import type { XYLayout } from "./layout";
 
 type Props = { spec: ChartSpec; layout: XYLayout; hover: number | null };
 
+export const ColumnDots = memo(function ColumnDots({ x, from, to, width, colour, opacity, className = "hb-chart-bar", children }: {
+  x: number; from: number; to: number; width: number; colour: string;
+  opacity?: number; className?: string; children?: ReactNode;
+}) {
+  return (
+    <g className={className} opacity={opacity ?? 0.86} fill={colour}>
+      {children}
+      <FieldDots dots={barDots(from, to, x, width)} colour={colour} />
+    </g>
+  );
+});
+
 const SERIES_GAP = 2;  // between the bars of one group
 
-/** How strongly column i shows while `hover` is picked: the picked one fully, the rest faded. */
-const shade = (hover: number | null, i: number) => (hover === null || hover === i ? 1 : 0.55);
+/** How strongly column i shows while `hover` is picked: the picked one fully, the rest faded well back. */
+const shade = (hover: number | null, i: number) => (hover === null || hover === i ? 1 : 0.32);
 
 /** Where a column has no value: a short tick on the baseline, never a bar (a zero bar has no height either). */
 export function GapTick({ x, width, zero }: { x: number; width: number; zero: number }) {
@@ -26,7 +36,7 @@ function Baseline({ layout }: { layout: XYLayout }) {
   return <line x1={layout.left} x2={layout.right} y1={y} y2={y} className="hb-chart-rule-strong" />;
 }
 
-export function BarMarks({ spec, layout, hover }: Props) {
+export function BarMarks({ spec, layout, hover, focused }: Props & { focused: number | null }) {
   const { xAt, yAt, bar } = layout;
   const count = spec.series.length;
   const zero = yAt(0);
@@ -40,8 +50,8 @@ export function BarMarks({ spec, layout, hover }: Props) {
         }
         const end = yAt(v);
         return (
-          <g key={`${k}-${i}`} opacity={shade(hover, i)}>
-            <path d={barPath(x, width, zero, end)} fill={partColour(k)} className="hb-chart-bar" />
+          <g key={`${k}-${i}`} opacity={focused === null || k === focused ? shade(hover, i) : 0.14}>
+            <ColumnDots x={x + width / 2} from={zero} to={end} width={width} colour={seriesColour(spec, k)} />
             {layout.valueLabels && (
               <text x={x + width / 2} y={v < 0 ? end + 14 : end - 6} textAnchor="middle" className="hb-chart-value">
                 {fmt(v, s.unit ?? spec.unit)}
@@ -56,13 +66,13 @@ export function BarMarks({ spec, layout, hover }: Props) {
 }
 
 /** Stacked bars: each part in its band, 2px shorter so the parts sit apart; a zero part isn't drawn. */
-export function StackMarks({ bands, layout, hover }: { bands: (Band | null)[][]; layout: XYLayout; hover: number | null }) {
+export function StackMarks({ spec, bands, layout, hover, focused }: Props & { bands: (Band | null)[][]; focused: number | null }) {
   const { xAt, yAt, bar } = layout;
   return (
     <g>
       {bands.map((partBands, k) => partBands.map((b, i) => (b === null || b.from === b.to ? null : (
-        <rect key={`${k}-${i}`} x={xAt(i) - bar / 2} y={Math.min(yAt(b.from), yAt(b.to))} width={bar}
-          height={Math.max(Math.abs(yAt(b.from) - yAt(b.to)) - 2, 1)} rx="3" fill={partColour(k)} opacity={shade(hover, i)} />
+        <ColumnDots key={`${k}-${i}`} x={xAt(i)} from={yAt(b.from)} to={yAt(b.to)} width={bar}
+          colour={seriesColour(spec, k)} opacity={focused === null || k === focused ? 0.86 * shade(hover, i) : 0.12} />
       ))))}
       <Baseline layout={layout} />
     </g>
@@ -78,20 +88,21 @@ export function ComboMarks({ spec, layout, hover }: Props) {
     <g>
       {spec.series[0].data.map((v, i) => (v === null
         ? <g key={i} opacity={shade(hover, i)}><GapTick x={xAt(i) - bar / 2} width={bar} zero={zero} /></g>
-        : <path key={i} d={barPath(xAt(i) - bar / 2, bar, zero, yAt(v))} fill={partColour(0)} opacity={shade(hover, i)} className="hb-chart-bar" />))}
+        : <ColumnDots key={i} x={xAt(i)} from={zero} to={yAt(v)} width={bar}
+            colour={seriesColour(spec, 0)} opacity={hover === null ? 0.86 : hover === i ? 1 : 0.3} />))}
       <Baseline layout={layout} />
       {spec.series.slice(1).map((s, j) => {
         const y = layout.yOf(s);
         const slots: (Point | null)[] = s.data.map((v, i) => (v === null ? null : [xAt(i), y(v)]));
         const runs = lineRuns(slots);
         if (!runs.length) return null;
-        const colour = partColour(j + 1);
+        const colour = seriesColour(spec, j + 1);
         return (
           <g key={j}>
-            {runs.filter((r) => r.pts.length > 1).map((r, x) => (
-              <path key={x} d={linePath(r.pts, spec.stepped)} fill="none" stroke={colour} strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" />
+            {runs.map(({ from, pts }) => (
+              <LineDots key={from} points={pts} colour={colour} stepped={spec.stepped}
+                active={hover !== null && hover >= from && hover < from + pts.length ? hover - from : null} />
             ))}
-            {runs.flatMap((r) => r.pts).map(([cx, cy], i) => <circle key={i} cx={cx} cy={cy} r="3.5" fill={colour} className="hb-chart-dot" />)}
           </g>
         );
       })}
@@ -112,8 +123,7 @@ export function HistogramMarks({ spec, layout, hover }: Props) {
       {spec.series[0].data.map((v, i) => v === null ? null : (
         <g key={i} opacity={shade(hover, i)}>
           {v !== 0 && (
-            <rect x={xAt(i) - width / 2} y={Math.min(yAt(v), zero)} width={width}
-              height={Math.max(Math.abs(zero - yAt(v)), 1)} rx="2" fill={partColour(0)} className="hb-chart-bar" />
+            <ColumnDots x={xAt(i)} from={zero} to={yAt(v)} width={width} colour={seriesColour(spec, 0)} />
           )}
           {layout.valueLabels && (
             <text x={xAt(i)} y={yAt(v) - 6} textAnchor="middle" className="hb-chart-value">{fmt(v, unit)}</text>
@@ -139,10 +149,18 @@ export function RangeMarks({ spec, layout, hover }: Props) {
         return (
           <g key={i} opacity={shade(hover, i)}>
             {low !== null && high !== null && (
-              <rect x={cx - bar / 2} y={yAt(high)} width={bar} height={Math.max(yAt(low) - yAt(high), 1)}
-                rx="3" fill={partColour(0)} className="hb-chart-band" />
+              <>
+                <ColumnDots x={cx} from={yAt(low)} to={Math.min(yAt(high), yAt(low) - 1)}
+                  width={Math.min(bar, 24)} colour={seriesColour(spec, 0)} className="hb-chart-band" />
+                {layout.slot >= 46 && (
+                  <>
+                    <text x={cx} y={yAt(high) - 6} textAnchor="middle" className="hb-chart-value">{fmt(high, spec.unit)}</text>
+                    <text x={cx} y={Math.min(base + 4, yAt(low) + 13)} textAnchor="middle" className="hb-chart-value">{fmt(low, spec.unit)}</text>
+                  </>
+                )}
+              </>
             )}
-            {w.now !== null && <circle cx={cx} cy={yAt(w.now)} r="4" fill={partColour(0)} className="hb-chart-dot" />}
+            {w.now !== null && <circle cx={cx} cy={yAt(w.now)} r="4" fill={seriesColour(spec, 0)} className="hb-chart-dot" />}
           </g>
         );
       })}

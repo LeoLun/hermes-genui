@@ -298,6 +298,15 @@ describe("the files themselves", () => {
 });
 
 describe("serializeSvg", () => {
+  it("keeps dot patterns and their local references in the detached drawing", () => {
+    const host = fixture('<svg viewBox="0 0 20 20"><defs><pattern id="dots" width="5" height="5">'
+      + '<circle cx="2.5" cy="2.5" r="1.6" fill="#0070f3"/></pattern></defs>'
+      + '<rect width="20" height="20" fill="url(#dots)"/></svg>');
+    const svg = new DOMParser().parseFromString(serializeSvg(host.querySelector("svg")!), "image/svg+xml");
+    expect(svg.querySelector("pattern#dots circle")?.getAttribute("fill")).toBe("#0070f3");
+    expect(svg.querySelector("rect")?.getAttribute("fill")).toBe("url(#dots)");
+  });
+
   it("travels with its own namespace, its stated box, and the drawing's geometry", () => {
     const host = fixture('<svg width="100%" height="220" viewBox="0 0 660 220"><rect x="1" y="2" width="3" height="4"></rect></svg>');
     const text = serializeSvg(host.querySelector("svg")!);

@@ -420,7 +420,7 @@ const fill = (text) => { calls.push(["insert", text]); };
 window.__wantPng = (sel, spec, caveat) => {
   const fig = document.querySelector(sel);
   if (!fig) return { error: "no figure for " + sel };
-  const svg = fig.querySelector("svg");
+  const svg = fig.querySelector(".hb-hbar-box") ? null : fig.querySelector("svg");
   let w, h;
   if (svg) { const r = svg.getBoundingClientRect(); w = Math.round(r.width); h = Math.round(r.height); }
   else { const pic = hbarSvg(fig, spec); w = Math.round(pic.width); h = Math.round(pic.height); }
@@ -462,7 +462,7 @@ window.__hbarMap = (sel, spec) => {
       if (!bar) return;
       const m = rel(bar);
       m.key = i + ":" + k;
-      m.fill = getComputedStyle(bar).backgroundColor;
+      m.fill = getComputedStyle(bar).color;
       bars.push(m);
     }));
   [...box.querySelectorAll(".hb-hbar-values")].forEach((v, i) =>
@@ -598,7 +598,8 @@ def chrome_export_page(board: object, driver_js: str, *, width: int = WINDOW_W, 
             # A dark host: the app tokens flipped the way the desktop's dark theme flips them. The exported
             # PNG must stay readable here too — composited onto a dark ground, in light inks.
             + ("<style>:root { --foreground: #e6edf3; --background: #0d1117; } "
-               "body { background: #0d1117 !important; }</style>" if dark else "")
+               "body { background: #0d1117 !important; }</style><script>document.documentElement.classList.add('dark')</script>"
+               if dark else "")
             + "</head><body style='margin:0'>"
             "<div id='app'></div>"
             f"<script id='spec' type='application/json'>{json.dumps(board)}</script>"
@@ -966,9 +967,7 @@ def parse_rgb(value: str) -> tuple[int, int, int]:
 
 
 def bars_in_png(data: bytes, m: dict) -> dict:
-    """Every bar the drawing laid out, found in the downloaded PNG's pixels at its measured place: the sampled
-    fill colour sits on the bar's centre row, and its run there matches the rendered width. Keys are
-    "row:series" — a missing bar, a drifted place, or a run that is not the bar fails right there, naming it."""
+    """Measure the span of each exported bar's dots and require visible gaps between them."""
     w_img, h_img, _d, colour = png_dims(data)
     ch = 3 if colour == 2 else 4
     scale, pad = m["scale"], m["pad"]
@@ -978,25 +977,27 @@ def bars_in_png(data: bytes, m: dict) -> dict:
         want = parse_rgb(bar["fill"])
         x0 = int(round((pad + bar["x"]) * scale))
         x1 = int(round((pad + bar["x"] + bar["w"]) * scale))
-        cy = int(round(m["picTop"] + (bar["y"] + bar["h"] / 2) * scale))
+        y0 = int(round(m["picTop"] + bar["y"] * scale))
+        y1 = int(round(m["picTop"] + (bar["y"] + bar["h"]) * scale))
         assert 0 <= x0 < x1 <= w_img, f"bar {bar['key']} lies outside the image horizontally"
-        assert 0 <= cy < h_img, f"bar {bar['key']} leaves the image vertically (the round-2 clip)"
-        row = lines[cy]
+        assert 0 <= y0 < y1 <= h_img, f"bar {bar['key']} leaves the image vertically"
 
-        def close(x: int) -> bool:
-            return (abs(row[x * ch] - want[0]) <= 40 and abs(row[x * ch + 1] - want[1]) <= 40
-                    and abs(row[x * ch + 2] - want[2]) <= 40)
+        backdrop = tuple(lines[0][:3])
+        delta = [channel - base for channel, base in zip(want, backdrop, strict=True)]
+        length = sum(d * d for d in delta)
 
-        cx = (x0 + x1) // 2
-        assert close(cx), f"bar {bar['key']}: no {want} paint at its measured centre ({cx},{cy})"
-        lo = cx
-        while lo - 1 >= x0 - 3 and close(lo - 1):
-            lo -= 1
-        hi = cx
-        while hi + 1 <= x1 + 3 and close(hi + 1):
-            hi += 1
-        run = hi - lo + 1
-        assert abs(run - (x1 - x0)) <= max(8, 0.15 * (x1 - x0)), (
+        def near_colour(row: bytes, x: int) -> bool:
+            differences = [row[x * ch + i] - base for i, base in enumerate(backdrop)]
+            strength = sum(d * v for d, v in zip(delta, differences, strict=True)) / length
+            return strength >= .20 and all(
+                abs(v - strength * d) <= 10 for d, v in zip(delta, differences, strict=True))
+
+        rows = [[x for x in range(x0, x1) if near_colour(lines[y], x)] for y in range(y0, y1)]
+        painted = max(rows, key=len)
+        assert painted, f"bar {bar['key']}: no dots with colour {want}"
+        run = painted[-1] - painted[0] + 1
+        assert len(painted) < run, f"bar {bar['key']}: missing gaps between dots"
+        assert abs(run - (x1 - x0)) <= max(14, 0.15 * (x1 - x0)), (
             f"bar {bar['key']}: pixel run {run} is not its rendered width {x1 - x0}")
         runs[bar["key"]] = run
     return runs

@@ -32,7 +32,7 @@ describe("xyLayout", () => {
   it("centres a few columns instead of spreading them out", () => {
     const l = layoutOf(bars(3));
     expect(l.xAt(1) - l.xAt(0)).toBe(96);
-    expect(l.xAt(1)).toBeCloseTo(300);
+    expect(l.xAt(1)).toBeCloseTo((l.left + l.right) / 2);
   });
 
   it("writes as many x labels as fit 80px apart on a line", () => {
@@ -66,9 +66,9 @@ describe("gridlines", () => {
     expect(l.yAt(20)).toBeCloseTo(l.top);
     expect(l.left).toBeGreaterThan(30);  // room for "-10%"
   });
-  it("leave one line, and bars, without them", () => {
+  it("show them for bars and leave a single line uncluttered", () => {
     expect(layoutOf({ ...rebased, series: rebased.series.slice(0, 1) }).ticks).toEqual([]);
-    expect(layoutOf(bars(4, 2)).ticks).toEqual([]);
+    expect(layoutOf(bars(4, 2)).ticks).toEqual([0, 50, 100, 150]);
   });
 });
 
@@ -223,14 +223,14 @@ describe("waterfallTip", () => {
   it("names the step, its direction and the balance it produced", () => {
     const tip = waterfallTip(bridge, 1, waterfallLayout(bridge, 600));
     expect(tip.title).toBe("Returns");
-    expect(tip.rows).toEqual([{ colour: "var(--hb-warn)", name: "▼ decrease", value: "-₹8 Cr" }]);
+    expect(tip.rows).toEqual([{ colour: "var(--hb-bad)", name: "▼ decrease", value: "-₹8 Cr" }]);
     expect(tip.note).toBe("balance ₹112 Cr");
   });
 
   it("gives a total its own colour and no direction", () => {
     const tip = waterfallTip(bridge, 3, waterfallLayout(bridge, 600));
     expect(tip.rows[0].name).toBe("Total");
-    expect(tip.rows[0].colour).toBe("var(--hb-chart-1)");
+    expect(tip.rows[0].colour).toBe("var(--hb-chart-neutral)");
   });
 });
 
@@ -242,7 +242,7 @@ describe("histogram and range layouts", () => {
     expect(l.slotted).toBe(true);
     expect(l.slot).toBe(96);
     expect(l.valueLabels).toBe(true);
-    expect(l.ticks).toEqual([]);  // a histogram reads from its counts, not from gridlines
+    expect(l.ticks).toEqual([0, 5, 10, 15]);
   });
 
   it("runs a range's scale from its lowest window to its highest, with gridlines", () => {
@@ -261,7 +261,7 @@ describe("histogram and range layouts", () => {
       span: [{ low: 18, high: 34, now: 26 }, { low: 19, high: 36, now: 39 }] }] };
     const tip = xyTip(spec, 1, layoutOf(spec));
     expect(tip.title).toBe("Tue");
-    expect(tip.rows).toEqual([{ colour: "var(--hb-chart-1)", name: "Delivery", value: "19 min–36 min" }]);
+    expect(tip.rows).toEqual([{ colour: "var(--hb-chart-4)", name: "Delivery", value: "19 min–36 min" }]);
     expect(tip.note).toBe("now 39 min, above the band");
     expect(xyTip(spec, 0, layoutOf(spec)).note).toBe("now 26 min");
   });

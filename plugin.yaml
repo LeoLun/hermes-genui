@@ -7,17 +7,16 @@ description: >-
   explainers. The model lays them out with the show_blocks tool or follows a bundled recipe (trip planner,
   comparison, what-if maths, stock dashboard, report, explainer and more), and two live tools bring in real data:
   market_history for prices from Yahoo Finance and find_photos for checked, credited photos from Wikimedia Commons,
-  Openverse, pages your own web search finds and, with your own keys, Unsplash, Pexels and Tavily. A Today page is
-  kept by a personal assistant that tracks bills, renewals, orders and replies from your mail and calendar, and
-  dashboards built from your MCP servers can be kept in the sidebar and refreshed. Every block is checked before it
+  Openverse, pages your own web search finds and, with your own keys, Unsplash, Pexels and Tavily. Dashboards
+  built from your MCP servers can be kept in the sidebar and refreshed. Every block is checked before it
   is stored, and on surfaces that can't draw (Telegram, the CLI and others) the same answers arrive as plain text
   and Markdown.
 author: Sagar Mainkar
 license: MIT
 homepage: https://github.com/sagarmainkar/hermes-genui
-tags: [desktop, generative-ui, charts, dashboards, visualization, photos, markets, recipes, assistant]
+tags: [desktop, generative-ui, charts, dashboards, visualization, photos, markets, recipes]
 requires_hermes: ">=0.22.5"
-provides_tools: [show_blocks, block_guide, market_history, find_photos, standin_photos, save_recipe, dashboard, board_page, assistant_setup, assistant_items, assistant_open, assistant_inbox, assistant_calendar, assistant_report, assistant_ideas]
+provides_tools: [show_blocks, block_guide, market_history, find_photos, standin_photos, save_recipe, board_page]
 provides_hooks: [pre_llm_call, post_tool_call, transform_llm_output]
 config_schema:
   local_only:
@@ -25,9 +24,8 @@ config_schema:
     default: false
     label: No scheduled jobs that send data to the model
     description: >-
-      Turns off the mail assistant, prepared ideas and kept dashboards in this profile, since each sends this
-      profile's data to its model on a schedule. Jobs made before you switch it on stop reading data. Chat and boards
-      still work, and still go to the profile's model. The demo mailbox still works.
+      Turns off kept dashboards in this profile, since their refreshes send the profile's data to its model.
+      Existing refresh jobs stop reading data. Chat boards still use the profile's model.
   photo_test_tool:
     type: bool
     default: false

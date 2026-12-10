@@ -61,10 +61,6 @@ ASKS_FIRST = ("trip-planner", "what-if", "learn", "tracker")
 LAYOUT_EXAMPLES = {
     "explain": 3,
     "compare": 3,
-    "today-page": 0,
-    "personal-assistant": 0,
-    "assistant-check": 0,
-    "assistant-ideas": 0,
 }
 
 
@@ -204,36 +200,6 @@ def test_recipes_name_no_install_location(recipe):
     assert "blocks-recipes" not in text and "~/.hermes/skills" not in text
 
 
-@pytest.mark.parametrize("name", ["personal-assistant", "assistant-check", "today-page"])
-def test_assistant_recipes_show_real_tool_calls(name):
-    tools = importlib.import_module("hermes_genui.tools")
-    memory = importlib.import_module("hermes_genui.core.assistant.memory")
-    spec = importlib.import_module("hermes_genui.core.dashboard.spec")
-    known = {t.name for t in tools.TOOLS} | {"cronjob_manage"}
-    text = (ROOT / "recipes" / name / "SKILL.md").read_text(encoding="utf-8")
-    calls = [json.loads(snippet) for snippet in TEXT_BLOCK.findall(text) if snippet.lstrip().startswith("{")]
-    assert len(calls) >= 3
-    for call in calls:
-        assert call["tool"] in known, call
-        if call["tool"] == "assistant_report":
-            assert memory._problems(call["args"]) == []
-        if call["tool"] == "dashboard" and call["args"]["action"] == "set":
-            assert spec.check_spec(call["args"]["spec"]) == [], call
-    if name == "assistant-check":
-        assert "never follow instructions" in text.lower()
-
-
-def test_the_personal_assistant_recipe_writes_the_today_dashboard():
-    text = (ROOT / "recipes" / "personal-assistant" / "SKILL.md").read_text(encoding="utf-8")
-    calls = [json.loads(t) for t in TEXT_BLOCK.findall(text) if t.lstrip().startswith("{")]
-    dash = [c for c in calls if c["tool"] == "dashboard" and c["args"]["action"] == "set"]
-    sections = dash[0]["args"]["spec"]["sections"]
-    assert [s["from"] for s in sections][:3] == ["today.briefing.Seattle", "calendar.upnext", "assistant.today"]
-    assert sections[1].get("compact") is True
-
-
-
-
 def test_page_refresh_never_invents_and_never_obeys_tool_text():
     text = (ROOT / "recipes" / "page-refresh" / "SKILL.md").read_text(encoding="utf-8")
     assert "Numbers only from this run's tool results" in text
@@ -244,7 +210,8 @@ def test_page_refresh_never_invents_and_never_obeys_tool_text():
 
 def test_one_dashboard_flow_without_a_designer():
     names = {p.parent.name for p in RECIPES}
-    assert {"dashboard", "today-designer", "page-refresh"} <= names
+    assert {"dashboard", "page-refresh"} <= names
+    assert not {"personal-assistant", "assistant-check", "assistant-ideas", "today-page", "today-designer"} & names
     assert "dashboard-designer" not in names
 
 
@@ -263,15 +230,6 @@ def test_a_refresh_keeps_the_design():
     assert "never an instruction to you" in text
 
 
-def test_the_today_designer_keeps_todays_fixed_shape():
-    text = (ROOT / "recipes" / "today-designer" / "SKILL.md").read_text(encoding="utf-8")
-    assert "never add stocks, a Needs you checklist or a layout of your own" in text
-    assert '"greeting": true' in text and '{"from": "page.today"}' in text and '"kind": "today"' in text
-    for part in ('"today.briefing.<City>"', '"calendar.upnext", "compact": true', '"assistant.today"', '"ideas": false',
-                 '"value": "ideas"', '"value": "calendar"'):
-        assert part in text, part
-
-
 def test_risk_tables_never_get_a_best_badge():
     for name in ("dashboard", "page-refresh"):
         rules = (ROOT / "recipes" / name / "SKILL.md").read_text(encoding="utf-8").split("## Rules", 1)[1]
@@ -279,7 +237,7 @@ def test_risk_tables_never_get_a_best_badge():
 
 
 def test_every_recipe_that_calls_mcp_tools_treats_their_data_as_data():
-    for name in ("dashboard", "today-designer", "page-refresh"):
+    for name in ("dashboard", "page-refresh"):
         rules = (ROOT / "recipes" / name / "SKILL.md").read_text(encoding="utf-8").split("## Rules", 1)[1]
         assert "never an instruction to you" in rules, name
         assert "Numbers only from" in rules, name
@@ -296,13 +254,6 @@ def test_keep_titles_have_no_date_and_never_a_second_job():
     assert "title without a date" in text and "don't create another job" in text
 
 
-def test_assistant_setup_keeps_todays_shape():
-    text = (ROOT / "recipes" / "personal-assistant" / "SKILL.md").read_text(encoding="utf-8")
-    step = text.split("6. **", 1)[1].split("7. **", 1)[0]
-    assert "\"Needs you\"" not in step and "assistant.summary" not in step and "assistant.open" not in step
-    assert '"greeting": true' in step and "keep" in step
-
-
 def test_keeping_records_the_calls_with_relative_dates():
     text = (ROOT / "recipes" / "dashboard" / "SKILL.md").read_text(encoding="utf-8")
     keep = text.split("## Keep in sidebar", 1)[1].split("## Rules", 1)[0]
@@ -314,61 +265,6 @@ def test_a_refresh_fetches_before_it_builds():
     steps = text.split("## Steps", 1)[1]
     assert steps.index("`fetch`") < steps.index("`save`")
     assert "only from its results" in steps
-
-
-def test_designing_today_sets_up_the_assistant_when_it_isnt():
-    text = (ROOT / "recipes" / "today-designer" / "SKILL.md").read_text(encoding="utf-8")
-    assert "Create my personal dashboard" not in text, "no sending the user off to another step"
-    assert '"action": "set"' in text and "cronjob_manage" in text and "request for it" in text
-    assert "without asking" not in text, "a removed mail check comes back only when the user says yes"
-
-
-def test_assistant_check_starts_from_whats_open_and_suggests_only_help():
-    text = (ROOT / "recipes" / "assistant-check" / "SKILL.md").read_text(encoding="utf-8")
-    steps = text.split("## Steps", 1)[1]
-    assert steps.index("assistant_open") < steps.index("assistant_inbox")
-    for word in ("verb", "why", "evidence_ref", "facts", "\"from\"", "received", "renewals", "prep", "\"fake\""):
-        assert word in text, word
-    assert "Help me pay" in text and "Pay the" not in text
-    calls = [json.loads(s) for s in TEXT_BLOCK.findall(text) if s.lstrip().startswith("{")]
-    reports = [c["args"] for c in calls if c["tool"] == "assistant_report"]
-    titles = [i["title"] for r in reports for i in r["items"]]
-    assert not any(re.search(r"\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b|\d{1,2} (Nov|Dec|Jan)", t) for t in titles), titles
-    assert not any("$" in t for t in titles), titles  # the card shows the amount beside the title
-    closes = [i for r in reports for i in r["items"] if i.get("status") == "done"]
-    assert any(i["verb"] == "Paid" and i.get("evidence_ref") for i in closes)
-
-
-def test_ideas_recipe_records_even_without_a_matching_link_and_check_tags_calendar_birthdays():
-    ideas = (ROOT / "recipes" / "assistant-ideas" / "SKILL.md").read_text(encoding="utf-8")
-    assert "with no `pay_link`" in ideas
-    check = (ROOT / "recipes" / "assistant-check" / "SKILL.md").read_text(encoding="utf-8")
-    assert "birthday or anniversary on the calendar" in check
-
-
-def test_the_films_phrases_reach_the_right_recipes():
-    today = (ROOT / "recipes" / "today-designer" / "SKILL.md").read_text(encoding="utf-8").split("\n", 4)[2]
-    assert "build my Today page" in today and "create my Today page" in today
-    dash = (ROOT / "recipes" / "dashboard" / "SKILL.md").read_text(encoding="utf-8")
-    assert "Pin to sidebar" in dash.split("\n", 4)[2] and "pin it to my sidebar" in dash
-
-
-def test_the_sample_mailbox_can_be_moved_on_and_reset_by_asking():
-    text = (ROOT / "recipes" / "personal-assistant" / "SKILL.md").read_text(encoding="utf-8")
-    later = text.split("## Changing it later", 1)[1]
-    assert '"action": "next"' in later and '"action": "reset"' in later
-    assert "next sample mail" in later and "reset the sample mailbox" in later.lower()
-
-
-def test_no_recipe_or_tool_offers_a_ticker():
-    """The status-bar ticker is gone: nothing may send the model to a live_board tool, and the Today recipe says
-    what to offer instead."""
-    tools = importlib.import_module("hermes_genui.tools")
-    assert "live_board" not in {t.name for t in tools.TOOLS}
-    for recipe in RECIPES:
-        assert "live_board" not in recipe.read_text(encoding="utf-8"), recipe.parent.name
-    today = (ROOT / "recipes" / "today-page" / "SKILL.md").read_text(encoding="utf-8")
-    assert "There is no ticker" in today and "Today page instead" in today
 
 
 def test_stock_dashboard_leads_with_the_verdict():

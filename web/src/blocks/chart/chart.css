@@ -5,23 +5,19 @@
 .hb-blocks > .hb-place > .hb-chart:not(.hb-chart-wide),
 .hb-blocks > .hb-slot > .hb-chart:not(.hb-chart-wide),
 .hb-blocks > .hb-slot > .hb-place > .hb-chart:not(.hb-chart-wide) { max-width: 720px; }
-.hb-chart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hb-chart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 .hb-chart-title {
   display: block;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
+  overflow-wrap: anywhere;
+  font-size: 15px;
   font-weight: 600;
-  color: var(--hb-muted);
+  color: var(--hb-ink);
 }
 .hb-chart-figure { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; min-width: 0; }
 .hb-chart-big {
-  font-size: 28px;
-  line-height: 1.15;
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font: 500 30px/1.15 var(--hb-mono);
+  letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
 }
 .hb-chart-at {
@@ -29,7 +25,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font: 12px var(--hb-mono);
   color: var(--hb-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -46,24 +42,23 @@
 .hb-chart-axis-note { margin-top: 4px; font-size: 11px; color: var(--hb-muted); }
 
 /* Marks and text inside the drawings */
-.hb-chart-axis, .hb-chart-tick { font-size: 11px; fill: var(--hb-muted); font-variant-numeric: tabular-nums; }
+.hb-chart-axis, .hb-chart-tick { font: 11px var(--hb-mono); fill: var(--hb-muted); font-variant-numeric: tabular-nums; }
 .hb-chart-value { font-size: 11.5px; font-weight: 500; fill: var(--hb-ink-2); font-variant-numeric: tabular-nums; }
 .hb-chart-end { font-size: 11.5px; font-weight: 600; fill: var(--hb-ink); font-variant-numeric: tabular-nums; }
 /* Text drawn over lines (a change line's Start label): a rim of the page's colour behind the letters. */
 .hb-chart-halo { paint-order: stroke; stroke: var(--hb-surface); stroke-width: 3px; stroke-linejoin: round; }
 .hb-chart-rule { stroke: var(--hb-line); }
 .hb-chart-rule-strong { stroke: var(--hb-line-strong); }
+.hb-chart-guide { stroke: var(--hb-muted); opacity: 0.4; pointer-events: none; vector-effect: non-scaling-stroke; }
 /* A waterfall's connector: the balance carried across to the next bar. A guide, so the gridline's colour, not the
    darker one an axis takes. */
-.hb-waterfall-link { stroke: var(--hb-line); stroke-width: 1; }
-.hb-chart-dot { stroke: var(--hb-surface); stroke-width: 2; }
+.hb-chart-dot { stroke: var(--hb-card); stroke-width: 2; }
+.hb-chart-observation { paint-order: stroke; stroke: var(--hb-card); }
 /* Where a column has no value: a tick on the baseline in the no-data colour, so an unknown is not read as a zero. */
+.hb-scatter-dot { stroke: none; }
 .hb-chart-gap { fill: var(--hb-well); }
 /* A range's band: its series colour, soft, with the line colour as its edge. */
-.hb-chart-band { fill-opacity: 0.2; stroke: var(--hb-line-strong); stroke-width: 1.25; }
 .hb-chart-svg g, .hb-hbar-bar { transition: opacity 0.15s var(--hb-ease-out); }
-.hb-chart-draw { animation: hb-chart-draw 1.2s var(--hb-ease-out) forwards; }
-@keyframes hb-chart-draw { to { stroke-dashoffset: 0; } }
 
 /* The hover card (ChartTip) */
 .hb-tip {
@@ -71,18 +66,14 @@
   top: 0;
   left: 0;
   z-index: 5;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   min-width: 120px;
-  padding: 8px 10px;
+  padding: 9px 12px;
   border: 1px solid var(--hb-line);
   border-radius: 8px;
-  background: var(--hb-surface);
+  background: var(--hb-well);
   box-shadow: var(--hb-shadow);
   color: var(--hb-ink);
-  font-size: 12.5px;
-  line-height: 1.35;
+  font: 12px/1.5 var(--hb-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: none;
@@ -90,50 +81,76 @@
   transition: opacity 120ms var(--hb-ease-out);
 }
 .hb-tip-on { opacity: 1; }
-.hb-tip-title, .hb-tip-note { font-size: 11.5px; color: var(--hb-muted); }
-.hb-tip-row { display: flex; align-items: center; gap: 8px; }
-.hb-tip-row i { flex: none; width: 8px; height: 8px; border-radius: 2px; }
-.hb-tip-name { flex: 1; color: var(--hb-ink-2); }
-.hb-tip-value { margin-left: 12px; font-weight: 600; }
+.hb-tip-title { margin-bottom: 6px; color: var(--hb-muted); }
+.hb-tip-note { margin-top: 6px; font-size: 11.5px; color: var(--hb-muted); }
+.hb-tip-row { display: grid; grid-template-columns: 7px minmax(0, 1fr) auto; align-items: baseline; gap: 8px; }
+.hb-tip-row + .hb-tip-row { margin-top: 4px; }
+.hb-tip-row i { align-self: center; width: 7px; height: 7px; border-radius: 50%; }
+.hb-tip-name { color: var(--hb-ink-2); }
+.hb-tip-value { text-align: right; font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {
-  .hb-chart-draw { animation: none; stroke-dashoffset: 0; }
   .hb-tip, .hb-chart-svg g, .hb-hbar-bar, .hb-slice, .hb-pie-legend tr { transition: none; }
 }
 
+/* Names in columns as wide as they need, each with its value pushed to the cell's right edge. */
 .hb-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 4px 16px;
   margin-top: 6px;
   font-size: 12px;
   line-height: 16px;
   color: var(--hb-muted);
 }
-.hb-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.hb-legend-item { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.hb-legend button { padding: 2px 5px; font: inherit; color: inherit; cursor: pointer; background: transparent; border: 1px solid transparent; border-radius: 6px; }
+.hb-legend button:hover, .hb-legend button[aria-pressed="true"] { color: var(--hb-ink); border-color: var(--hb-line); background: var(--hb-well); }
+.hb-legend button:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }
 .hb-legend-dot { flex: none; width: 10px; height: 10px; border-radius: 999px; }
-.hb-legend-value { color: var(--hb-ink-2); font-variant-numeric: tabular-nums; }
+.hb-legend-value { margin-left: auto; color: var(--hb-ink-2); font: 12px var(--hb-mono); font-variant-numeric: tabular-nums; }
 
-/* Pie and donut: the legend sits beside the drawing from 440px wide, below it when narrower. It stops at 420px so
-   amounts stay near their names when the donut fills a wide section. */
+/* A radial plot is centered over its dot legend. */
 .hb-pie { container-type: inline-size; }
-.hb-pie-body { position: relative; display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
-@container (min-width: 440px) {
-  .hb-pie-body { flex-direction: row; align-items: center; gap: 20px; }
-  .hb-pie-body .hb-pie-svg { margin: 0; }
+.hb-pie-body { position: relative; display: flex; flex-direction: column; gap: 18px; margin-top: 12px; }
+.hb-pie-svg { display: block; max-width: 100%; height: auto; margin: 0 auto; user-select: none; }
+.hb-pie-label { font: 11px var(--hb-mono); fill: var(--hb-muted); text-transform: uppercase; }
+.hb-pie-total { font: 500 23px var(--hb-mono); fill: var(--hb-ink); }
+.hb-slice { cursor: pointer; }
+.hb-pie-legend { width: 100%; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.hb-pie-legend tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+.hb-pie-legend tr {
+  display: grid;
+  grid-template-columns: 13px minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 2px;
+  cursor: pointer;
+  transition: opacity 0.15s var(--hb-ease-out);
 }
-.hb-pie-svg { display: block; flex: none; margin: 0 auto; user-select: none; }
-.hb-pie-total { font-size: 17px; font-weight: 650; fill: var(--hb-ink); font-variant-numeric: tabular-nums; }
-.hb-slice { cursor: pointer; stroke: var(--hb-surface); stroke-width: 2; stroke-linejoin: round; transition: opacity 0.15s var(--hb-ease-out); }
-.hb-pie-legend { flex: 1; min-width: 0; max-width: 420px; border-collapse: collapse; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
-.hb-pie-legend tr { cursor: pointer; transition: opacity 0.15s var(--hb-ease-out); }
-.hb-pie-legend td { padding: 3px 12px 3px 0; vertical-align: top; }
-.hb-pie-legend td:last-child { padding-right: 0; }
-.hb-pie-swatch { width: 10px; }
-.hb-pie-swatch i { display: block; width: 10px; height: 10px; margin-top: 4px; border-radius: 3px; }
-.hb-pie-name { width: 100%; color: var(--hb-ink-2); overflow-wrap: anywhere; }
-.hb-pie-value { text-align: right; font-weight: 600; white-space: nowrap; }
-.hb-pie-share { text-align: right; color: var(--hb-muted); white-space: nowrap; }
+.hb-pie-legend-shares tr { grid-template-columns: 13px minmax(0, 1fr) auto; }
+.hb-pie-legend td { padding: 0; }
+.hb-pie-legend button { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.hb-pie-legend button:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; border-radius: 2px; }
+.hb-pie-swatch { align-self: center; }
+.hb-pie-swatch i, .hb-legend-swatch {
+  flex: none;
+  display: block;
+  width: 13px;
+  height: 13px;
+  background: radial-gradient(circle, currentColor 1.45px, transparent 1.75px) 0 0 / 4.33px 4.33px;
+}
+.hb-pie-name { color: var(--hb-ink-2); overflow-wrap: anywhere; }
+.hb-pie-value, .hb-pie-share { text-align: right; font: 12px var(--hb-mono); white-space: nowrap; }
+.hb-pie-share { color: var(--hb-muted); }
+@container (max-width: 315px) {
+  .hb-pie-legend tbody { grid-template-columns: minmax(0, 1fr); }
+}
+.hb-area .hb-chart-figure { margin-top: 16px; }
+.hb-area .hb-chart-big { font: 500 clamp(24px, 4vw, 34px) / 1.18 var(--hb-mono); letter-spacing: -0.045em; }
+.hb-area .hb-chart-plot { margin-top: 16px; }
+.hb-area-change { margin-top: 4px; font: 500 12px var(--hb-mono); color: var(--hb-warn); }
+.hb-area-change[data-up="true"] { color: var(--hb-good); }
 
 /* Horizontal bars: label | bar | value on each row. */
 .hb-hbar-box { position: relative; margin: 10px 0 4px; }
@@ -144,11 +161,15 @@
   align-items: center;
   font-size: 13px;
 }
-.hb-hbar-label { min-width: 64px; line-height: 17px; color: var(--hb-ink-2); }
+.hb-hbar-label { min-width: 64px; line-height: 17px; color: var(--hb-ink-2); overflow-wrap: anywhere; }
 .hb-hbar-tracks, .hb-hbar-values { display: flex; flex-direction: column; gap: 4px; }
-.hb-hbar-track { position: relative; height: 14px; }
+.hb-hbar-track { position: relative; height: 18px; }
+.hb-hbar-axis { grid-column: 2; height: 15px; position: relative; font: 10px var(--hb-mono); color: var(--hb-muted); }
+.hb-hbar-axis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.hb-hbar-rule { position: absolute; top: -4px; bottom: -4px; width: 1px; background: var(--hb-line); }
 .hb-hbar-zero { position: absolute; top: -4px; bottom: -4px; width: 1px; background: var(--hb-line-strong); }
-.hb-hbar-bar { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.hb-hbar-bar { position: absolute; top: 0; bottom: 0; }
+.hb-hbar-bar svg { display: block; overflow: visible; }
 .hb-hbar-value { line-height: 14px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hb-hbar-many .hb-hbar-track { height: 12px; }
 .hb-hbar-many .hb-hbar-value { font-size: 12px; line-height: 12px; }

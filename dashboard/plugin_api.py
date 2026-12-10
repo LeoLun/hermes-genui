@@ -1,6 +1,6 @@
 """Serves stored blocks to the Desktop half: GET /api/plugins/hermes-genui/blocks/<id>, its whole-board text:
 GET /blocks/<id>/markdown, plus what the user did to them (a checklist's ticks): GET and PUT /blocks/<id>/state;
-and the Today page and kept dashboards: /dashboard, /pages, and the buttons on the assistant's items. Desktop asks
+and kept dashboards under /pages. Desktop asks
 the active profile for every board, so a board missing from this profile's store is looked up in the other
 profiles' stores (store.find_root), and its ticks are kept beside it there.
 
@@ -35,14 +35,10 @@ def _load_by_path(name: str, *parts: str):
 
 
 store = _load_store()
-assistant_memory = _load_by_path("hermes_genui_assistant_memory", "core", "assistant", "memory.py")
-dashboard_spec = _load_by_path("hermes_genui_dashboard_spec", "core", "dashboard", "spec.py")
-dashboard_assemble = _load_by_path("hermes_genui_dashboard_assemble", "core", "dashboard", "assemble.py")
 pages_store = _load_by_path("hermes_genui_pages_store", "core", "pages", "store.py")
 pages_layout = _load_by_path("hermes_genui_pages_layout", "core", "pages", "layout.py")
 pages_refresh = _load_by_path("hermes_genui_pages_refresh", "core", "pages", "refresh.py")
 router = APIRouter()
-BUTTON_STATUSES = ("done", "dismissed", "pending", "suggested")
 _MODULES: dict = {}
 
 
@@ -66,61 +62,6 @@ def _pkg_module(sub: str):
         except Exception:  # noqa: BLE001
             _MODULES[sub] = None
     return _MODULES[sub]
-
-
-def _checker():
-    """The block checker show_blocks uses (core/check.py). None if that fails (the web reader still
-    drops malformed blocks)."""
-    module = _pkg_module("core.check")
-    return module.check_blocks if module is not None else None
-
-
-@router.get("/dashboard")
-def get_dashboard():
-    """The Today dashboard, assembled from its spec: {"title", "blocks", "live"}; empty without a spec. No model."""
-    root = store.default_root()
-    spec = dashboard_spec.load_spec(root)
-    if spec is None:
-        return {"title": None, "blocks": [], "live": False}
-    sources = dashboard_assemble._sources()
-    ctx = sources.Context(now=datetime.now().astimezone(), home=root.parents[2] if len(root.parents) > 2 else root,
-                          blocks_root=root)
-    check = _checker()
-    return dashboard_assemble.assemble(spec, ctx, (lambda blocks: check(blocks, page=True)) if check else None)
-
-
-@router.get("/dashboard/head")
-def get_dashboard_head():
-    """Whether there is a dashboard, cheaply (the sidebar row asks every few seconds): {"title": "Today" | null}."""
-    spec = dashboard_spec.load_spec(store.default_root())
-    return {"title": (spec.get("title") or "Today") if spec else None}
-
-
-@router.get("/dashboard/state")
-def get_dashboard_state():
-    return {}
-
-
-@router.put("/dashboard/state")
-async def put_dashboard_state(request: Request):
-    """Ticks on a dashboard checklist: {"ticks": {"<item id>": true | false}} marks assistant items done or reopens
-    them; unknown ids are ignored."""
-    raw = await _body(request)
-    if raw is None:
-        return JSONResponse(TOO_BIG, status_code=413)
-    try:
-        ticks = json.loads(raw).get("ticks")
-    except (ValueError, AttributeError):
-        ticks = None
-    if not isinstance(ticks, dict):
-        return JSONResponse({"error": "body must be {\"ticks\": {...}}"}, status_code=400)
-    now, root = datetime.now().astimezone(), store.default_root()
-    for item_id, ticked in list(ticks.items())[:100]:
-        if ticked:
-            assistant_memory.set_status(str(item_id), "done", now, "page", root)
-        else:  # only undo a tick made here: an item the check closed or the user dismissed stays as it is
-            assistant_memory.reopen(str(item_id), now, "page", root)
-    return {"ok": True}
 
 
 def job_command(job_id: str, root: Path) -> list[str]:
@@ -183,10 +124,8 @@ def _finished(slug: str, root: Path, requested_at: str, code: int, output: bytes
 
 @router.get("/pages")
 def get_pages():
-    """The designed dashboards, for the sidebar: {"pages": [{"slug", "title", "kind"}]} (Today's work sections are
-    drawn on Today, not listed)."""
-    found = pages_store.list_pages(store.default_root())
-    return {"pages": [p for p in found if p["kind"] == "dashboard"]}
+    """The designed dashboards, for the sidebar: {"pages": [{"slug", "title", "kind"}]}."""
+    return {"pages": pages_store.list_pages(store.default_root())}
 
 
 @router.get("/pages/{slug}")
@@ -213,25 +152,6 @@ def post_page_refresh(slug: str):
         run_job(job_id, root, done=lambda code, output: _finished(slug, root, asked, code, output))
 
     return pages_refresh.start(page, datetime.now().astimezone(), run, save=lambda p: pages_store.save(p, root))
-
-
-@router.post("/assistant/items/{item_id}")
-async def post_assistant_item(item_id: str, request: Request):
-    """A button on the Today page: {"status": "done" | "dismissed" | "pending" | "suggested"} → the item; 404 unknown;
-    400 bad. "suggested" is Reopen: the item is open again and the next check can't close it on the same mail."""
-    raw = await _body(request)
-    try:
-        status = json.loads(raw or b"{}").get("status")
-    except (ValueError, AttributeError):
-        status = None
-    if status not in BUTTON_STATUSES:
-        return JSONResponse({"error": f"status must be one of {', '.join(BUTTON_STATUSES)}"}, status_code=400)
-    now = datetime.now().astimezone()
-    item = (assistant_memory.user_reopen(item_id, now, store.default_root()) if status == "suggested"
-            else assistant_memory.set_status(item_id, status, now, "page", store.default_root()))
-    if item is None:
-        return JSONResponse(NOT_FOUND, status_code=404)
-    return item
 
 
 def _resolve_board(block_id: str, version: str | None):
