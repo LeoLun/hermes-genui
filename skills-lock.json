@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "hermes-design": {
+      "commit": "182770e9176f0a80e0c9dfd570e26f056384e292",
+      "computedHash": "90e2098ae719124bb68fdc27a33e312e71cb1995992d6bc837ae2bc57ade7493",
+      "skillPath": "skills/hermes-design/SKILL.md",
+      "source": "LeoLun/design-system",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
