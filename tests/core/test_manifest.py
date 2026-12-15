@@ -37,7 +37,7 @@ def test_name_version_and_homepage_come_from_plugin_yaml():
     assert manifest.NAME == top_level("name") == "hermes-genui"
     assert manifest.VERSION == top_level("version").strip('"') == "0.4.1"
     assert manifest.HOMEPAGE == top_level("homepage") == "https://github.com/sagarmainkar/hermes-genui"
-    assert manifest.USER_AGENT == "hermes-genui/0.4.0 (+https://github.com/sagarmainkar/hermes-genui)"
+    assert manifest.USER_AGENT == f"{manifest.NAME}/{manifest.VERSION} (+{manifest.HOMEPAGE})"
 
 
 def test_the_toolset_follows_the_name():
