@@ -20,7 +20,7 @@ Plans and time
 - weather: weather now, for the top of a day or trip.
 - checklist: items to tick, saved (packing, to-dos, steps).
 Explain
-- flow: a chain with arrows, or a dot funnel for named funnels with descending counts (branching: Mermaid in the reply).
+- flow: arrows for chains, dots for named funnels with counts. Branching: Mermaid.
 - steps: Back/Next walkthrough that lights a flow's nodes. Always after a flow.
 - layers: a stack of levels in 3D (network, model, atmosphere).
 - flip: flash cards for quizzes and revision.
