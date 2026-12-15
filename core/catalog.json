@@ -388,7 +388,7 @@
    "kind": "flow",
    "for": "Boxes joined by arrows, holding chips of what's in them.",
    "use_when": "Explainers, 4-8 stages. A chain only; branching graphs: a mermaid code block in the reply.",
-   "fields": "id (for steps). title. direction: right | down. nodes 2-10: [{id, label, icon, note ≤280, holds: ≤10 chips (text ≤16 or {text, tone: accent})}]. groups ≤3: [{label, nodes: adjacent ids, count: 2-100}] frame a repeat.",
+   "fields": "id (for steps). title. direction: right | down. nodes 2-10: [{id, label, icon, note ≤280, holds: ≤10 chips (text ≤16 or {text, tone: accent})}]. groups ≤3: [{label, nodes: adjacent ids, count: 2-100}] frame a repeat. For a dot funnel, use 'funnel' or '漏斗' in the title, no groups, and one non-increasing count per node in holds, e.g. ['709 只'], ['637 只'], ['0 只']. A signed removal like ['−1 只'] is shown in the next stage's details.",
    "example": {
     "type": "flow",
     "id": "tf",
