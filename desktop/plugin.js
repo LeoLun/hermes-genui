@@ -1351,11 +1351,16 @@ function axisWord(text) {
 function scaleFor(values, fromZero) {
   if (!values.length) return { min: 0, max: 1 };
   let lo = Math.min(...values);
-  const hi = Math.max(...values);
-  if (fromZero) lo = Math.min(0, lo);
+  let hi = Math.max(...values);
+  if (fromZero) {
+    lo = Math.min(0, lo);
+    hi = Math.max(0, hi);
+  }
   const pad = (hi - lo || Math.abs(hi) || 1) * 0.08;
-  const startsAtZero = fromZero && lo >= 0;
-  return { min: startsAtZero ? 0 : lo - pad, max: hi + pad };
+  return {
+    min: fromZero && lo === 0 ? 0 : lo - pad,
+    max: fromZero && hi === 0 && lo < 0 ? 0 : hi + pad
+  };
 }
 function partColour(k) {
   return `var(--hb-chart-${k % 8 + 1})`;

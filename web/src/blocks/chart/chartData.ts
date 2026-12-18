@@ -288,17 +288,22 @@ function axisWord(text: string): string | undefined {
   return word || undefined;
 }
 
-/** The range a scale shows for these values, padded 8% so nothing touches the edge. fromZero keeps zero in view and
- *  starts the scale there (bars, stacks and areas grow from zero); otherwise it hugs the values (a price line).
+/** The range a scale shows for these values, padded 8% at the data edges. fromZero includes zero and pins that
+ *  edge for one-sided data (bars, stacks and areas grow from zero); otherwise it hugs the values (a price line).
  *  [65799, 72275] fromZero -> 0 to about 78000; [18.2, 19.6] -> about 18.1 to 19.7; [] -> 0 to 1. */
 export function scaleFor(values: number[], fromZero: boolean): { min: number; max: number } {
   if (!values.length) return { min: 0, max: 1 };
   let lo = Math.min(...values);
-  const hi = Math.max(...values);
-  if (fromZero) lo = Math.min(0, lo);
+  let hi = Math.max(...values);
+  if (fromZero) {
+    lo = Math.min(0, lo);
+    hi = Math.max(0, hi);
+  }
   const pad = (hi - lo || Math.abs(hi) || 1) * 0.08;
-  const startsAtZero = fromZero && lo >= 0;
-  return { min: startsAtZero ? 0 : lo - pad, max: hi + pad };
+  return {
+    min: fromZero && lo === 0 ? 0 : lo - pad,
+    max: fromZero && hi === 0 && lo < 0 ? 0 : hi + pad,
+  };
 }
 
 /** The colour of the kth series (or slice) in the new kinds: the chart palette in a fixed order, so a part keeps its
