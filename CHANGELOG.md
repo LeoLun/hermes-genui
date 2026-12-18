@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.1
+
+- Display count-based funnels as compact dot-matrix charts, with remaining counts, losses and step retention.
+  Existing saved funnels use the new renderer, including linked step highlights and signed-removal notes.
+
 ## 0.4.0 — boards you keep working on
 
 The biggest release so far, and most of it was built by contributors. Thank you, all of you (see the end).

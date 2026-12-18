@@ -102,6 +102,19 @@ describe("bar charts", () => {
     expect(dots.some((dot) => dot.getAttribute("opacity") === "1")).toBe(true);
   });
 
+  it("draws all-negative columns from a zero baseline inside the plot", () => {
+    const blocks = chart({ kind: "bar", unit: "%", x: ["A", "B", "C", "D", "E", "F"],
+      series: [{ data: [-41.2, -37.8, -39.5, -38.7, -44.5, -46.7] }] });
+    const { container } = render(<Blocks blocks={blocks} />);
+    const svg = container.querySelector("svg.hb-chart-svg")!;
+    const baseline = Number(svg.querySelector("line.hb-chart-rule-strong")!.getAttribute("y1"));
+    expect(baseline).toBeGreaterThan(0);
+    const zeroTick = [...svg.querySelectorAll("text.hb-chart-tick")].find((tick) => tick.textContent === "0%");
+    expect(zeroTick).toBeDefined();
+    expect(Number(zeroTick!.getAttribute("y"))).toBe(baseline + 4);
+    expect(svg.querySelectorAll(".hb-chart-bar")).toHaveLength(6);
+  });
+
   it("prints values on top of 12 bars or fewer, not more", () => {
     const few = chart({ kind: "bar", x: ["Jan", "Feb", "Mar", "Apr", "May"], series: [{ data: [18000, 14500, 7200, 5400, 3000] }] });
     const { container } = render(<Blocks blocks={few} />);

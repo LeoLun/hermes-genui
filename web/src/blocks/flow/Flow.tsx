@@ -11,6 +11,8 @@ import { InlineText } from "../../lib/InlineText";
 import { lessMotion } from "../../lib/motion";
 import { useWidth } from "../chart/useWidth";
 import type { FlowMove } from "../steps/read";
+import { Funnel } from "./Funnel";
+import { funnelStages } from "./funnelStages";
 import { useWalk, type Walk } from "./highlight";
 import { packetPath, type Edges } from "./packet";
 import type { Chip, FlowBlock, FlowGroup, FlowNode } from "./read";
@@ -49,13 +51,23 @@ function pieces(count: number, groups: FlowGroup[]): { start: number; end: numbe
   return out;
 }
 
-export function Flow({ id, title, direction, nodes, groups = [] }: FlowBlock) {
+export function Flow(block: FlowBlock) {
+  const walk = useWalk(block.id);
+  const stages = funnelStages(block);
+  if (stages && !walk?.steps.some((step) => step.holds || step.send || step.tick)) {
+    const target = walk?.steps[walk.at]?.node;
+    const lit = target === undefined ? undefined : block.nodes.findIndex((node) => node.id === target);
+    return <Funnel title={block.title} stages={stages} lit={lit} />;
+  }
+  return <FlowChain block={block} walk={walk} />;
+}
+
+function FlowChain({ block: { title, direction, nodes, groups = [] }, walk }: { block: FlowBlock; walk?: Walk }) {
   const box = useRef<HTMLDivElement>(null);
   const packet = useRef<HTMLDivElement>(null);
   const boxes = useRef<(HTMLElement | null)[]>([]);
   const width = useWidth(box);
   const [open, setOpen] = useState<number | null>(null);
-  const walk = useWalk(id);
   const steps = walk?.steps ?? NO_STEPS;
   const target = useMemo(() => flowState(nodes, groups, steps, walk?.at ?? 0), [nodes, groups, steps, walk?.at]);
   const travelling = useTravel(walk, nodes, groups, target, packet, boxes, box);
